@@ -1,5 +1,8 @@
 # Lingkungan pengembangan Kovalen HMS
-# Jalankan dari root repo: docker compose -f docker/compose.dev.yml up -d
+# Jalankan dari root repo:
+#   docker compose -f docker/compose.dev.yml up -d          # db + redis + API (hot reload)
+#   docker compose -f docker/compose.dev.yml logs -f api    # lihat log API
+#   docker compose -f docker/compose.dev.yml down           # matikan (data tetap tersimpan)
 name: kovalen-hms-dev
 
 services:
@@ -33,20 +36,26 @@ services:
       timeout: 3s
       retries: 10
 
-  # Opsional: API di dalam Docker. Untuk pengembangan harian lebih cepat `npm run dev` langsung.
-  # Jalankan dengan: docker compose -f docker/compose.dev.yml --profile api up -d
+  # API dengan hot reload: kode hms_api di-mount, perubahan file langsung me-restart server.
   api:
-    profiles: ["api"]
     build:
       context: ../hms_api
+      target: dev
     environment:
-      NODE_ENV: production
+      NODE_ENV: development
       PORT: 3000
-      LOG_LEVEL: info
+      LOG_LEVEL: debug
+      API_DOCS_ENABLED: "true"
       DATABASE_URL: postgresql://hms:hms_dev_password@db:5432/kovalen_hms?schema=public
       REDIS_URL: redis://redis:6379
+      # Hanya untuk pengembangan. Server hotel memakai secret acak sendiri.
+      JWT_SECRET: dev-only-secret-kovalen-hms-jangan-dipakai-di-produksi
     ports:
       - "3000:3000"
+    volumes:
+      - ../hms_api:/app
+      # node_modules milik container (Linux) terpisah dari node_modules Windows
+      - /app/node_modules
     depends_on:
       db:
         condition: service_healthy

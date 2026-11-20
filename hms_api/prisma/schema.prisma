@@ -1,3 +1,10 @@
+// Kovalen HMS — skema database Fase 0 (fondasi)
+// Konvensi: lihat docs/03-desain-fase-0.md bagian 3.
+// - id UUID v7 dibuat di aplikasi (src/core/db/prisma.ts), bukan default database
+// - snake_case di database, camelCase di TypeScript
+// - uang Decimal(18,2), kurs/persen Decimal(18,6)
+// - field teks multi-bahasa bertipe Json: {"id": "...", "en": "..."}
+
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
@@ -5,4 +12,746 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+// ─────────────────────────────────────────────────────────────
+// Organisasi dan properti
+// ─────────────────────────────────────────────────────────────
+
+model Organization {
+  id        String   @id @db.Uuid
+  code      String   @unique
+  name      String
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  properties Property[]
+  users      User[]
+  roles      Role[]
+
+  @@map("organizations")
+}
+
+model Property {
+  id              String   @id @db.Uuid
+  organizationId  String   @map("organization_id") @db.Uuid
+  code            String   @unique
+  name            String
+  legalName       String?  @map("legal_name")
+  npwp            String?
+  address         String?
+  city            String?
+  phone           String?
+  email           String?
+  timezone        String   @default("Asia/Jakarta")
+  baseCurrency    String   @default("IDR") @map("base_currency") @db.Char(3)
+  defaultLanguage String   @default("id") @map("default_language") @db.VarChar(5)
+  checkInTime     String   @default("14:00") @map("check_in_time") @db.VarChar(5)
+  checkOutTime    String   @default("12:00") @map("check_out_time") @db.VarChar(5)
+  isActive        Boolean  @default(true) @map("is_active")
+  version         Int      @default(1)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy       String?  @map("created_by") @db.Uuid
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  updatedBy       String?  @map("updated_by") @db.Uuid
+
+  organization     Organization       @relation(fields: [organizationId], references: [id])
+  businessDate     BusinessDate?
+  buildings        Building[]
+  floors           Floor[]
+  roomTypes        RoomType[]
+  rooms            Room[]
+  departments      Department[]
+  costCenters      CostCenter[]
+  userRoles        UserPropertyRole[]
+  devices          Device[]
+  settings         SettingValue[]
+  sequences        DocumentSequence[]
+  fiscalPeriods    FiscalPeriod[]
+  accounts         Account[]
+  journalEntries   JournalEntry[]
+  transactionCodes TransactionCode[]
+  taxTypes         TaxType[]
+
+  @@index([organizationId])
+  @@map("properties")
+}
+
+/// Tanggal operasional hotel. Hanya Night Audit yang memajukan tanggal ini.
+model BusinessDate {
+  propertyId       String    @id @map("property_id") @db.Uuid
+  currentDate      DateTime  @map("current_date") @db.Date
+  lastNightAuditAt DateTime? @map("last_night_audit_at") @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  property Property @relation(fields: [propertyId], references: [id])
+
+  @@map("business_dates")
+}
+
+model Building {
+  id         String   @id @db.Uuid
+  propertyId String   @map("property_id") @db.Uuid
+  code       String
+  name       String
+  isActive   Boolean  @default(true) @map("is_active")
+  version    Int      @default(1)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  property Property @relation(fields: [propertyId], references: [id])
+  floors   Floor[]
+
+  @@unique([propertyId, code])
+  @@map("buildings")
+}
+
+model Floor {
+  id         String   @id @db.Uuid
+  propertyId String   @map("property_id") @db.Uuid
+  buildingId String   @map("building_id") @db.Uuid
+  code       String
+  name       String
+  sortOrder  Int      @default(0) @map("sort_order")
+  isActive   Boolean  @default(true) @map("is_active")
+  version    Int      @default(1)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  property Property @relation(fields: [propertyId], references: [id])
+  building Building @relation(fields: [buildingId], references: [id])
+  rooms    Room[]
+
+  @@unique([buildingId, code])
+  @@index([propertyId])
+  @@map("floors")
+}
+
+model RoomType {
+  id            String   @id @db.Uuid
+  propertyId    String   @map("property_id") @db.Uuid
+  code          String
+  name          Json
+  description   Json?
+  maxAdults     Int      @map("max_adults")
+  maxChildren   Int      @default(0) @map("max_children")
+  baseOccupancy Int      @default(2) @map("base_occupancy")
+  sortOrder     Int      @default(0) @map("sort_order")
+  isActive      Boolean  @default(true) @map("is_active")
+  version       Int      @default(1)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy     String?  @map("created_by") @db.Uuid
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  updatedBy     String?  @map("updated_by") @db.Uuid
+
+  property Property @relation(fields: [propertyId], references: [id])
+  rooms    Room[]
+
+  @@unique([propertyId, code])
+  @@map("room_types")
+}
+
+model Room {
+  id         String   @id @db.Uuid
+  propertyId String   @map("property_id") @db.Uuid
+  roomTypeId String   @map("room_type_id") @db.Uuid
+  floorId    String?  @map("floor_id") @db.Uuid
+  number     String
+  hkStatus   HkStatus @default(VACANT_DIRTY) @map("hk_status")
+  notes      String?
+  isActive   Boolean  @default(true) @map("is_active")
+  version    Int      @default(1)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy  String?  @map("created_by") @db.Uuid
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  updatedBy  String?  @map("updated_by") @db.Uuid
+
+  property Property @relation(fields: [propertyId], references: [id])
+  roomType RoomType @relation(fields: [roomTypeId], references: [id])
+  floor    Floor?   @relation(fields: [floorId], references: [id])
+
+  @@unique([propertyId, number])
+  @@index([roomTypeId])
+  @@map("rooms")
+}
+
+enum HkStatus {
+  VACANT_CLEAN
+  VACANT_DIRTY
+  OCCUPIED_CLEAN
+  OCCUPIED_DIRTY
+  INSPECTED
+  OUT_OF_ORDER
+  OUT_OF_SERVICE
+
+  @@map("hk_status")
+}
+
+/// Departemen USALI. category menentukan letak di laporan laba rugi.
+model Department {
+  id         String             @id @db.Uuid
+  propertyId String             @map("property_id") @db.Uuid
+  code       String
+  name       Json
+  category   DepartmentCategory
+  sortOrder  Int                @default(0) @map("sort_order")
+  isActive   Boolean            @default(true) @map("is_active")
+  createdAt  DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  property         Property          @relation(fields: [propertyId], references: [id])
+  costCenters      CostCenter[]
+  accounts         Account[]
+  journalLines     JournalLine[]
+  transactionCodes TransactionCode[]
+  postingRules     PostingRule[]
+
+  @@unique([propertyId, code])
+  @@map("departments")
+}
+
+enum DepartmentCategory {
+  OPERATED // Rooms, F&B, Other Operated Departments
+  UNDISTRIBUTED // A&G, S&M, POM, Utilities, IT
+  FIXED_CHARGES // sewa, asuransi, pajak properti, penyusutan
+  NON_OPERATING
+
+  @@map("department_category")
+}
+
+model CostCenter {
+  id           String   @id @db.Uuid
+  propertyId   String   @map("property_id") @db.Uuid
+  departmentId String   @map("department_id") @db.Uuid
+  code         String
+  name         String
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  property     Property      @relation(fields: [propertyId], references: [id])
+  department   Department    @relation(fields: [departmentId], references: [id])
+  journalLines JournalLine[]
+
+  @@unique([propertyId, code])
+  @@map("cost_centers")
+}
+
+// ─────────────────────────────────────────────────────────────
+// User, role, izin, perangkat
+// ─────────────────────────────────────────────────────────────
+
+model User {
+  id                 String    @id @db.Uuid
+  organizationId     String    @map("organization_id") @db.Uuid
+  username           String    @unique
+  email              String?
+  fullName           String    @map("full_name")
+  passwordHash       String    @map("password_hash")
+  language           String    @default("id") @db.VarChar(5)
+  isActive           Boolean   @default(true) @map("is_active")
+  mustChangePassword Boolean   @default(true) @map("must_change_password")
+  passwordChangedAt  DateTime? @map("password_changed_at") @db.Timestamptz(3)
+  failedLoginCount   Int       @default(0) @map("failed_login_count")
+  lockedUntil        DateTime? @map("locked_until") @db.Timestamptz(3)
+  lastLoginAt        DateTime? @map("last_login_at") @db.Timestamptz(3)
+  version            Int       @default(1)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy          String?   @map("created_by") @db.Uuid
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  updatedBy          String?   @map("updated_by") @db.Uuid
+
+  organization  Organization       @relation(fields: [organizationId], references: [id])
+  propertyRoles UserPropertyRole[]
+  orgRoles      UserOrgRole[]
+  refreshTokens RefreshToken[]
+
+  @@index([organizationId])
+  @@map("users")
+}
+
+/// Role per organisasi. Role sistem (isSystem) dibuat seed dan tidak bisa dihapus.
+model Role {
+  id             String   @id @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  code           String
+  name           Json
+  /// Makin kecil makin tinggi. Owner = 1. User hanya boleh mengelola role dengan level lebih besar.
+  level          Int
+  isSystem       Boolean  @default(false) @map("is_system")
+  isActive       Boolean  @default(true) @map("is_active")
+  version        Int      @default(1)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization   Organization       @relation(fields: [organizationId], references: [id])
+  permissions    RolePermission[]
+  approvalLimits ApprovalLimit[]
+  propertyUsers  UserPropertyRole[]
+  orgUsers       UserOrgRole[]
+
+  @@unique([organizationId, code])
+  @@map("roles")
+}
+
+model RolePermission {
+  roleId  String @map("role_id") @db.Uuid
+  /// Kunci fitur, misal "room", "journal", "folio.void"
+  feature String
+  /// create | read | update | delete | approve
+  action  String
+
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, feature, action])
+  @@map("role_permissions")
+}
+
+/// Batas nilai yang boleh disetujui sendiri oleh role, misal void sampai Rp 500.000.
+model ApprovalLimit {
+  id        String   @id @db.Uuid
+  roleId    String   @map("role_id") @db.Uuid
+  action    String
+  maxAmount Decimal? @map("max_amount") @db.Decimal(18, 2)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, action])
+  @@map("approval_limits")
+}
+
+/// Akses user ke satu properti dengan satu role.
+model UserPropertyRole {
+  userId     String   @map("user_id") @db.Uuid
+  propertyId String   @map("property_id") @db.Uuid
+  roleId     String   @map("role_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  property Property @relation(fields: [propertyId], references: [id])
+  role     Role     @relation(fields: [roleId], references: [id])
+
+  @@id([userId, propertyId])
+  @@index([propertyId])
+  @@map("user_property_roles")
+}
+
+/// Akses tingkat organisasi (Owner/GM grup): berlaku untuk semua properti di organisasi.
+model UserOrgRole {
+  userId         String   @map("user_id") @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  roleId         String   @map("role_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id])
+
+  @@id([userId, organizationId])
+  @@map("user_org_roles")
+}
+
+/// Perangkat (PC front desk, HP housekeeping). Didaftarkan saat login; propertyId = properti utama (opsional).
+model Device {
+  id         String    @id @db.Uuid
+  propertyId String?   @map("property_id") @db.Uuid
+  name       String
+  platform   String // windows | android
+  appVersion String?   @map("app_version")
+  lastSeenAt DateTime? @map("last_seen_at") @db.Timestamptz(3)
+  isActive   Boolean   @default(true) @map("is_active")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  property      Property?      @relation(fields: [propertyId], references: [id])
+  refreshTokens RefreshToken[]
+
+  @@index([propertyId])
+  @@map("devices")
+}
+
+/// Refresh token disimpan sebagai hash. familyId mengelompokkan rotasi; token lama dipakai ulang → satu family dicabut.
+model RefreshToken {
+  id           String    @id @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  deviceId     String?   @map("device_id") @db.Uuid
+  familyId     String    @map("family_id") @db.Uuid
+  tokenHash    String    @unique @map("token_hash")
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(3)
+  replacedById String?   @map("replaced_by_id") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  device Device? @relation(fields: [deviceId], references: [id])
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("refresh_tokens")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Audit, setting, penomoran dokumen
+// ─────────────────────────────────────────────────────────────
+
+/// Append-only: UPDATE/DELETE ditolak trigger database (migrasi db_guards).
+model AuditLog {
+  id         String   @id @db.Uuid
+  propertyId String?  @map("property_id") @db.Uuid
+  userId     String?  @map("user_id") @db.Uuid
+  deviceId   String?  @map("device_id") @db.Uuid
+  /// AUTH | DATA | APPROVAL | SYSTEM
+  category   String
+  /// misal "room.update", "auth.login_failed"
+  action     String
+  entity     String?
+  entityId   String?  @map("entity_id")
+  before     Json?
+  after      Json?
+  reason     String?
+  ip         String?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([propertyId, createdAt])
+  @@index([entity, entityId])
+  @@index([userId, createdAt])
+  @@map("audit_logs")
+}
+
+model SettingValue {
+  propertyId String   @map("property_id") @db.Uuid
+  key        String
+  value      Json
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  updatedBy  String?  @map("updated_by") @db.Uuid
+
+  property Property @relation(fields: [propertyId], references: [id])
+
+  @@id([propertyId, key])
+  @@map("setting_values")
+}
+
+model SettingHistory {
+  id         String   @id @db.Uuid
+  propertyId String   @map("property_id") @db.Uuid
+  key        String
+  oldValue   Json?    @map("old_value")
+  newValue   Json     @map("new_value")
+  changedBy  String?  @map("changed_by") @db.Uuid
+  changedAt  DateTime @default(now()) @map("changed_at") @db.Timestamptz(3)
+
+  @@index([propertyId, key, changedAt])
+  @@map("setting_history")
+}
+
+/// Penomoran dokumen per properti, jenis dan periode (YYMM). Diambil dengan UPDATE ... RETURNING agar tidak dobel.
+model DocumentSequence {
+  propertyId String   @map("property_id") @db.Uuid
+  docType    String   @map("doc_type")
+  period     String   @db.VarChar(4)
+  prefix     String
+  nextNumber Int      @default(1) @map("next_number")
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  property Property @relation(fields: [propertyId], references: [id])
+
+  @@id([propertyId, docType, period])
+  @@map("document_sequences")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Akuntansi
+// ─────────────────────────────────────────────────────────────
+
+model FiscalPeriod {
+  id         String       @id @db.Uuid
+  propertyId String       @map("property_id") @db.Uuid
+  year       Int
+  month      Int
+  status     PeriodStatus @default(OPEN)
+  closedAt   DateTime?    @map("closed_at") @db.Timestamptz(3)
+  closedBy   String?      @map("closed_by") @db.Uuid
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  property Property @relation(fields: [propertyId], references: [id])
+
+  @@unique([propertyId, year, month])
+  @@map("fiscal_periods")
+}
+
+enum PeriodStatus {
+  OPEN
+  CLOSED
+
+  @@map("period_status")
+}
+
+model Account {
+  id            String        @id @db.Uuid
+  propertyId    String        @map("property_id") @db.Uuid
+  code          String
+  name          Json
+  type          AccountType
+  normalBalance NormalBalance @map("normal_balance")
+  /// Bagian laporan USALI, misal ROOMS, FNB, OOD, A_AND_G, FIXED_CHARGES
+  usaliSection  String?       @map("usali_section")
+  departmentId  String?       @map("department_id") @db.Uuid
+  parentId      String?       @map("parent_id") @db.Uuid
+  isPostable    Boolean       @default(true) @map("is_postable")
+  isActive      Boolean       @default(true) @map("is_active")
+  version       Int           @default(1)
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  property     Property      @relation(fields: [propertyId], references: [id])
+  department   Department?   @relation(fields: [departmentId], references: [id])
+  parent       Account?      @relation("AccountTree", fields: [parentId], references: [id])
+  children     Account[]     @relation("AccountTree")
+  journalLines JournalLine[]
+  debitRules   PostingRule[] @relation("DebitAccount")
+  creditRules  PostingRule[] @relation("CreditAccount")
+
+  @@unique([propertyId, code])
+  @@map("accounts")
+}
+
+enum AccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  REVENUE
+  CONTRA_REVENUE // allowance, sesuai USALI
+  COST_OF_SALES
+  EXPENSE
+
+  @@map("account_type")
+}
+
+enum NormalBalance {
+  DEBIT
+  CREDIT
+
+  @@map("normal_balance")
+}
+
+/// Jurnal hanya dibuat lewat posting engine atau jurnal manual. Koreksi = jurnal reversal.
+model JournalEntry {
+  id           String        @id @db.Uuid
+  propertyId   String        @map("property_id") @db.Uuid
+  number       String
+  businessDate DateTime      @map("business_date") @db.Date
+  /// MANUAL, FOLIO, POS, AP, AR, PAYROLL, ...
+  sourceModule String        @map("source_module")
+  sourceId     String?       @map("source_id")
+  description  String
+  status       JournalStatus @default(POSTED)
+  reversalOfId String?       @unique @map("reversal_of_id") @db.Uuid
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy    String        @map("created_by") @db.Uuid
+
+  property   Property      @relation(fields: [propertyId], references: [id])
+  reversalOf JournalEntry? @relation("Reversal", fields: [reversalOfId], references: [id])
+  reversedBy JournalEntry? @relation("Reversal")
+  lines      JournalLine[]
+
+  @@unique([propertyId, number])
+  @@index([propertyId, businessDate])
+  @@index([sourceModule, sourceId])
+  @@map("journal_entries")
+}
+
+enum JournalStatus {
+  POSTED
+  REVERSED
+
+  @@map("journal_status")
+}
+
+/// Append-only. Debit = kredit per jurnal dijaga constraint trigger (migrasi db_guards).
+model JournalLine {
+  id           String  @id @db.Uuid
+  entryId      String  @map("entry_id") @db.Uuid
+  lineNo       Int     @map("line_no")
+  accountId    String  @map("account_id") @db.Uuid
+  departmentId String? @map("department_id") @db.Uuid
+  costCenterId String? @map("cost_center_id") @db.Uuid
+  debit        Decimal @default(0) @db.Decimal(18, 2)
+  credit       Decimal @default(0) @db.Decimal(18, 2)
+  currency     String  @default("IDR") @db.Char(3)
+  fxRate       Decimal @default(1) @map("fx_rate") @db.Decimal(18, 6)
+  memo         String?
+
+  entry      JournalEntry @relation(fields: [entryId], references: [id])
+  account    Account      @relation(fields: [accountId], references: [id])
+  department Department?  @relation(fields: [departmentId], references: [id])
+  costCenter CostCenter?  @relation(fields: [costCenterId], references: [id])
+
+  @@unique([entryId, lineNo])
+  @@index([accountId])
+  @@map("journal_lines")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Kode transaksi, aturan posting, pajak
+// ─────────────────────────────────────────────────────────────
+
+model TransactionCode {
+  id               String               @id @db.Uuid
+  propertyId       String               @map("property_id") @db.Uuid
+  code             String
+  name             Json
+  group            TransactionCodeGroup
+  departmentId     String?              @map("department_id") @db.Uuid
+  /// Harga yang diinput sudah termasuk service dan pajak
+  priceIncludesTax Boolean              @default(false) @map("price_includes_tax")
+  sortOrder        Int                  @default(0) @map("sort_order")
+  isActive         Boolean              @default(true) @map("is_active")
+  version          Int                  @default(1)
+  createdAt        DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  property     Property             @relation(fields: [propertyId], references: [id])
+  department   Department?          @relation(fields: [departmentId], references: [id])
+  taxes        TransactionCodeTax[]
+  postingRules PostingRule[]
+
+  @@unique([propertyId, code])
+  @@map("transaction_codes")
+}
+
+enum TransactionCodeGroup {
+  ROOM
+  FNB
+  OTHER_REVENUE
+  ALLOWANCE
+  PAYMENT
+  DEPOSIT
+  PAID_OUT
+  TRANSFER
+
+  @@map("transaction_code_group")
+}
+
+/// Pajak yang berlaku untuk satu kode transaksi (misal RM kena SERVICE + PBJT).
+model TransactionCodeTax {
+  transactionCodeId String @map("transaction_code_id") @db.Uuid
+  taxTypeId         String @map("tax_type_id") @db.Uuid
+
+  transactionCode TransactionCode @relation(fields: [transactionCodeId], references: [id], onDelete: Cascade)
+  taxType         TaxType         @relation(fields: [taxTypeId], references: [id])
+
+  @@id([transactionCodeId, taxTypeId])
+  @@map("transaction_code_taxes")
+}
+
+/// Pemetaan komponen kode transaksi ke akun. component: BASE atau kode pajak (SERVICE, PBJT, PPN).
+model PostingRule {
+  id                String   @id @db.Uuid
+  transactionCodeId String   @map("transaction_code_id") @db.Uuid
+  component         String
+  debitAccountId    String   @map("debit_account_id") @db.Uuid
+  creditAccountId   String   @map("credit_account_id") @db.Uuid
+  departmentId      String?  @map("department_id") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  transactionCode TransactionCode @relation(fields: [transactionCodeId], references: [id], onDelete: Cascade)
+  debitAccount    Account         @relation("DebitAccount", fields: [debitAccountId], references: [id])
+  creditAccount   Account         @relation("CreditAccount", fields: [creditAccountId], references: [id])
+  department      Department?     @relation(fields: [departmentId], references: [id])
+
+  @@unique([transactionCodeId, component])
+  @@map("posting_rules")
+}
+
+model TaxType {
+  id         String   @id @db.Uuid
+  propertyId String   @map("property_id") @db.Uuid
+  /// SERVICE, PBJT, PPN
+  code       String
+  name       Json
+  /// Urutan hitung: service (1) sebelum PBJT (2)
+  sequence   Int
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  property         Property             @relation(fields: [propertyId], references: [id])
+  rates            TaxRate[]
+  transactionCodes TransactionCodeTax[]
+
+  @@unique([propertyId, code])
+  @@map("tax_types")
+}
+
+/// Tarif bertanggal: perubahan tarif tidak mengubah transaksi lama.
+model TaxRate {
+  id            String       @id @db.Uuid
+  taxTypeId     String       @map("tax_type_id") @db.Uuid
+  rate          Decimal      @db.Decimal(18, 6)
+  base          TaxBase
+  rounding      RoundingMode @default(HALF_UP)
+  /// Jumlah desimal hasil pembulatan (0 = rupiah utuh)
+  scale         Int          @default(0)
+  effectiveFrom DateTime     @map("effective_from") @db.Date
+  effectiveTo   DateTime?    @map("effective_to") @db.Date
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy     String?      @map("created_by") @db.Uuid
+
+  taxType TaxType @relation(fields: [taxTypeId], references: [id])
+
+  @@index([taxTypeId, effectiveFrom])
+  @@map("tax_rates")
+}
+
+enum TaxBase {
+  /// Dari harga dasar saja
+  NET
+  /// Dari harga dasar + pajak dengan urutan sebelumnya (misal PBJT dari harga + service)
+  NET_PLUS_PREVIOUS
+
+  @@map("tax_base")
+}
+
+enum RoundingMode {
+  HALF_UP
+  UP
+  DOWN
+
+  @@map("rounding_mode")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Sinkron ke Cloud Hub dan lisensi
+// ─────────────────────────────────────────────────────────────
+
+/// Ditulis dalam transaksi yang sama dengan perubahan data; dikirim worker ke Cloud Hub saat online.
+model SyncOutbox {
+  id         String    @id @db.Uuid
+  propertyId String?   @map("property_id") @db.Uuid
+  entity     String
+  entityId   String    @map("entity_id")
+  operation  String // UPSERT | DELETE
+  payload    Json
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  sentAt     DateTime? @map("sent_at") @db.Timestamptz(3)
+  attempts   Int       @default(0)
+  lastError  String?   @map("last_error")
+
+  @@index([sentAt, createdAt])
+  @@map("sync_outbox")
+}
+
+/// Satu baris (id = 1): lisensi aktif dan waktu terakhir yang pernah dilihat server.
+model LicenseState {
+  id          Int       @id @default(1)
+  licenseRaw  String?   @map("license_raw")
+  lastSeenAt  DateTime? @map("last_seen_at") @db.Timestamptz(3)
+  lastCheckAt DateTime? @map("last_check_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("license_state")
 }

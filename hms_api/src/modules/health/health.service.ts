@@ -1,14 +1,5 @@
 import type { HealthProbe } from '../../core/infra/dependencies.js';
-
-export type ComponentStatus = 'up' | 'down';
-
-export interface HealthReport {
-  status: 'ok' | 'degraded';
-  version: string;
-  uptimeSeconds: number;
-  timestamp: string;
-  components: Record<string, { status: ComponentStatus; latencyMs: number; error?: string }>;
-}
+import type { HealthReport } from './health.schema.js';
 
 const PROBE_TIMEOUT_MS = 2000;
 

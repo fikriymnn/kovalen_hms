@@ -11,4 +11,9 @@ export default tseslint.config(
       'no-console': 'error',
     },
   },
+  {
+    // Skrip CLI boleh menulis ke console
+    files: ['prisma/seed/**', 'src/scripts/**', 'test/global-setup.ts'],
+    rules: { 'no-console': 'off' },
+  },
 );

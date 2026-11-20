@@ -13,6 +13,7 @@ const server = createServer(app);
 
 server.listen(env.PORT, () => {
   logger.info({ port: env.PORT, version: APP_VERSION, env: env.NODE_ENV }, 'Kovalen HMS API berjalan');
+  if (env.API_DOCS_ENABLED) logger.info(`Dokumentasi API: http://localhost:${env.PORT}/api/docs`);
 });
 
 let shuttingDown = false;

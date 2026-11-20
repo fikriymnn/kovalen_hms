@@ -1,9 +1,18 @@
 # syntax=docker/dockerfile:1
 
 FROM node:22-bookworm-slim AS deps
+# OpenSSL dibutuhkan Prisma CLI (generate/migrate)
+RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates \
+  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
+
+# Target pengembangan: dipakai docker/compose.dev.yml (kode di-mount, hot reload)
+FROM deps AS dev
+ENV NODE_ENV=development
+EXPOSE 3000
+CMD ["npm", "run", "dev:docker"]
 
 FROM deps AS build
 COPY . .

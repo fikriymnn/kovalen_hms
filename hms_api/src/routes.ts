@@ -1,15 +1,29 @@
 import { Router } from 'express';
+import type { TokenService } from './core/auth/tokens.js';
+import type { Env } from './core/config/env.js';
 import type { Dependencies } from './core/infra/dependencies.js';
+import { AuthController } from './modules/auth/auth.controller.js';
+import { AuthRepository } from './modules/auth/auth.repository.js';
+import { authRoutes } from './modules/auth/auth.routes.js';
+import { AuthService } from './modules/auth/auth.service.js';
 import { HealthController } from './modules/health/health.controller.js';
 import { healthRoutes } from './modules/health/health.routes.js';
 import { HealthService } from './modules/health/health.service.js';
 import { APP_VERSION } from './version.js';
 
-export function apiRoutes(deps: Pick<Dependencies, 'probes'>): Router {
+export type RouteEnv = Pick<Env, 'LOGIN_MAX_ATTEMPTS' | 'LOGIN_LOCK_MINUTES' | 'LOGIN_RATE_LIMIT_PER_MINUTE'>;
+
+export function apiRoutes(deps: Pick<Dependencies, 'probes' | 'prisma'>, tokens: TokenService, env: RouteEnv): Router {
   const router = Router();
 
   const health = new HealthController(new HealthService(deps.probes, APP_VERSION));
   router.use('/health', healthRoutes(health));
+
+  const authService = new AuthService(deps.prisma, new AuthRepository(deps.prisma), tokens, {
+    maxAttempts: env.LOGIN_MAX_ATTEMPTS,
+    lockMinutes: env.LOGIN_LOCK_MINUTES,
+  });
+  router.use('/auth', authRoutes(new AuthController(authService), tokens, env.LOGIN_RATE_LIMIT_PER_MINUTE));
 
   return router;
 }

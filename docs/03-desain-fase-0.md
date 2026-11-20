@@ -388,7 +388,7 @@ Contoh harga kamar Rp 500.000 eksklusif, service 10%, PBJT 10% dari harga + serv
 | Pagination | Cursor (`?cursor=...&limit=50`) |
 | Idempotensi | Header `Idempotency-Key` wajib untuk transaksi uang (Fase 1+), disimpan 24 jam |
 | Optimistic lock | Update mengirim `version`; versi beda → `409 VERSION_CONFLICT` |
-| Dokumentasi | OpenAPI digenerate dari skema Zod (`zod-to-openapi`) ke `packages/api_contract` |
+| Dokumentasi | OpenAPI 3.1 digenerate dari skema Zod (`zod-openapi`); docs interaktif Scalar di `/api/docs` dan Swagger UI di `/api/docs/swagger` (aset lokal, jalan tanpa internet); ekspor ke `packages/api_contract` |
 
 ## 8. Autentikasi dan otorisasi
 

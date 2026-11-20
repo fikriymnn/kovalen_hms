@@ -1,19 +1,19 @@
 import { Redis } from 'ioredis';
-import pg from 'pg';
 import type { Logger } from 'pino';
 import type { Env } from '../config/env.js';
+import { createPrismaClient, type Db } from '../db/prisma.js';
 
 /** Pemeriksaan kesehatan satu komponen infrastruktur. */
 export type HealthProbe = () => Promise<void>;
 
 export interface Dependencies {
+  prisma: Db;
   probes: Record<string, HealthProbe>;
   close: () => Promise<void>;
 }
 
 export function createDependencies(env: Env, logger: Logger): Dependencies {
-  const pgPool = new pg.Pool({ connectionString: env.DATABASE_URL, max: 2 });
-  pgPool.on('error', (err) => logger.warn({ err: err.message }, 'PostgreSQL: koneksi idle error'));
+  const prisma = createPrismaClient(env.DATABASE_URL);
 
   const redis = new Redis(env.REDIS_URL, { lazyConnect: true, maxRetriesPerRequest: 1 });
   let redisDown = false;
@@ -27,9 +27,10 @@ export function createDependencies(env: Env, logger: Logger): Dependencies {
   });
 
   return {
+    prisma,
     probes: {
       database: async () => {
-        await pgPool.query('SELECT 1');
+        await prisma.$queryRaw`SELECT 1`;
       },
       redis: async () => {
         if (redis.status === 'wait') await redis.connect();
@@ -37,7 +38,7 @@ export function createDependencies(env: Env, logger: Logger): Dependencies {
       },
     },
     close: async () => {
-      await Promise.allSettled([pgPool.end(), redis.quit()]);
+      await Promise.allSettled([prisma.$disconnect(), redis.quit()]);
     },
   };
 }

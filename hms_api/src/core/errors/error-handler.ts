@@ -1,17 +1,24 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import type { Logger } from 'pino';
 import { ZodError } from 'zod';
+import { resolveLanguage, translate } from '../i18n/messages.js';
 import { AppError } from './app-error.js';
 
 export const notFoundHandler: RequestHandler = (req, _res, next) => {
-  next(new AppError(404, 'ROUTE_NOT_FOUND', `Endpoint ${req.method} ${req.path} tidak ditemukan`));
+  next(new AppError(404, 'ROUTE_NOT_FOUND', `Endpoint ${req.method} ${req.path} tidak ditemukan`, { method: req.method, path: req.path }));
 };
 
 export function errorHandler(logger: Logger): ErrorRequestHandler {
-  return (err, _req, res, _next) => {
+  return (err, req, res, _next) => {
+    const language = resolveLanguage(req.headers['accept-language']);
+
     if (err instanceof AppError) {
       res.status(err.status).json({
-        error: { code: err.code, message: err.message, ...(err.details ? { details: err.details } : {}) },
+        error: {
+          code: err.code,
+          message: translate(err.code, language, err.params) ?? err.message,
+          ...(err.details ? { details: err.details } : {}),
+        },
       });
       return;
     }
@@ -20,14 +27,20 @@ export function errorHandler(logger: Logger): ErrorRequestHandler {
       res.status(400).json({
         error: {
           code: 'VALIDATION_FAILED',
-          message: 'Data yang dikirim tidak valid',
+          message: translate('VALIDATION_FAILED', language),
           details: err.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
         },
       });
       return;
     }
 
+    // body JSON rusak dari express.json()
+    if (typeof err === 'object' && err !== null && (err as { type?: string }).type === 'entity.parse.failed') {
+      res.status(400).json({ error: { code: 'VALIDATION_FAILED', message: translate('VALIDATION_FAILED', language) } });
+      return;
+    }
+
     logger.error({ err }, 'Unhandled error');
-    res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Terjadi kesalahan pada server' } });
+    res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: translate('INTERNAL_ERROR', language) } });
   };
 }

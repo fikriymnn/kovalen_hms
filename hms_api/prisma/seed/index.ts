@@ -1,0 +1,284 @@
+/**
+ * Seed hotel demo Kovalen HMS.
+ *  - Organisasi KDG dengan 2 properti: HDK01 (40 kamar) dan HDK02 (10 kamar)
+ *  - Departemen USALI, COA, pajak, kode transaksi + aturan posting per properti
+ *  - 15 role default + user `owner` (wajib ganti password saat login pertama)
+ *
+ * Aman dijalankan ulang: jika organisasi KDG sudah ada, seed dilewati.
+ * Jalankan: npm run db:seed
+ */
+import 'dotenv/config';
+import { randomBytes } from 'node:crypto';
+import { hash } from '@node-rs/argon2';
+import { newId } from '../../src/core/db/id.js';
+import { createPrismaClient } from '../../src/core/db/prisma.js';
+import type { Prisma } from '../../src/generated/prisma/client.js';
+import {
+  ACCOUNTS,
+  DEPARTMENTS,
+  ROLES,
+  ROOM_TYPES_HDK01,
+  ROOM_TYPES_HDK02,
+  ROOMS_HDK01,
+  ROOMS_HDK02,
+  TAX_TYPES,
+  TRANSACTION_CODES,
+} from './data.js';
+
+type Tx = Prisma.TransactionClient;
+
+const ORG_CODE = 'KDG';
+const TAX_EFFECTIVE_FROM = new Date('2026-01-01T00:00:00Z');
+
+/** Tanggal hari ini di zona waktu hotel, sebagai Date UTC tengah malam (format kolom DATE). */
+function todayIn(timezone: string): Date {
+  const ymd = new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(new Date());
+  return new Date(`${ymd}T00:00:00Z`);
+}
+
+async function seedProperty(
+  tx: Tx,
+  organizationId: string,
+  input: {
+    code: string;
+    name: string;
+    city: string;
+    roomTypes: typeof ROOM_TYPES_HDK01;
+    rooms: [number, number, number, string][];
+  },
+): Promise<string> {
+  const timezone = 'Asia/Jakarta';
+  const propertyId = newId();
+
+  await tx.property.create({
+    data: {
+      id: propertyId,
+      organizationId,
+      code: input.code,
+      name: input.name,
+      legalName: 'PT Kovalen Demo Hospitality',
+      city: input.city,
+      timezone,
+      address: `Jl. Contoh No. 1, ${input.city}`,
+    },
+  });
+
+  const businessDate = todayIn(timezone);
+  await tx.businessDate.create({ data: { propertyId, currentDate: businessDate } });
+
+  // Periode fiskal tahun berjalan
+  const year = businessDate.getUTCFullYear();
+  await tx.fiscalPeriod.createMany({
+    data: Array.from({ length: 12 }, (_, i) => ({ id: newId(), propertyId, year, month: i + 1 })),
+  });
+
+  // Gedung dan lantai
+  const buildingId = newId();
+  await tx.building.create({ data: { id: buildingId, propertyId, code: 'MAIN', name: 'Gedung Utama' } });
+  const floorNumbers = [...new Set(input.rooms.map(([floor]) => floor))];
+  const floorIds = new Map<number, string>();
+  for (const floor of floorNumbers) {
+    const id = newId();
+    floorIds.set(floor, id);
+    await tx.floor.create({
+      data: { id, propertyId, buildingId, code: String(floor), name: `Lantai ${floor}`, sortOrder: floor },
+    });
+  }
+
+  // Room type dan kamar
+  const roomTypeIds = new Map<string, string>();
+  for (const [index, rt] of input.roomTypes.entries()) {
+    const id = newId();
+    roomTypeIds.set(rt.code, id);
+    await tx.roomType.create({
+      data: { id, propertyId, code: rt.code, name: rt.name, maxAdults: rt.maxAdults, maxChildren: rt.maxChildren, sortOrder: index },
+    });
+  }
+  const rooms: Prisma.RoomCreateManyInput[] = [];
+  for (const [floor, from, to, typeCode] of input.rooms) {
+    for (let number = from; number <= to; number++) {
+      rooms.push({
+        id: newId(),
+        propertyId,
+        floorId: floorIds.get(floor)!,
+        roomTypeId: roomTypeIds.get(typeCode)!,
+        number: String(number),
+        hkStatus: 'VACANT_CLEAN',
+      });
+    }
+  }
+  await tx.room.createMany({ data: rooms });
+
+  // Departemen USALI
+  const departmentIds = new Map<string, string>();
+  for (const [index, d] of DEPARTMENTS.entries()) {
+    const id = newId();
+    departmentIds.set(d.code, id);
+    await tx.department.create({ data: { id, propertyId, code: d.code, name: d.name, category: d.category, sortOrder: index } });
+  }
+
+  // Chart of accounts
+  const accountIds = new Map<string, string>();
+  await tx.account.createMany({
+    data: ACCOUNTS.map((acc) => {
+      const id = newId();
+      accountIds.set(acc.code, id);
+      return {
+        id,
+        propertyId,
+        code: acc.code,
+        name: acc.name,
+        type: acc.type,
+        normalBalance: acc.normal,
+        usaliSection: acc.section ?? null,
+        departmentId: acc.dept ? departmentIds.get(acc.dept)! : null,
+      };
+    }),
+  });
+
+  // Pajak
+  const taxTypeIds = new Map<string, string>();
+  for (const t of TAX_TYPES) {
+    const id = newId();
+    taxTypeIds.set(t.code, id);
+    await tx.taxType.create({
+      data: {
+        id,
+        propertyId,
+        code: t.code,
+        name: t.name,
+        sequence: t.sequence,
+        rates: { create: { id: newId(), rate: t.rate, base: t.base, effectiveFrom: TAX_EFFECTIVE_FROM } },
+      },
+    });
+  }
+
+  // Kode transaksi + aturan posting
+  for (const [index, trx] of TRANSACTION_CODES.entries()) {
+    const departmentId = trx.dept ? departmentIds.get(trx.dept)! : null;
+    await tx.transactionCode.create({
+      data: {
+        id: newId(),
+        propertyId,
+        code: trx.code,
+        name: trx.name,
+        group: trx.group,
+        departmentId,
+        sortOrder: index,
+        taxes: { create: trx.taxes.map((code) => ({ taxTypeId: taxTypeIds.get(code)! })) },
+        postingRules: {
+          create: Object.entries(trx.rules).map(([component, [debit, credit]]) => ({
+            id: newId(),
+            component,
+            debitAccountId: accountIds.get(debit)!,
+            creditAccountId: accountIds.get(credit)!,
+            departmentId,
+          })),
+        },
+      },
+    });
+  }
+
+  return propertyId;
+}
+
+async function main(): Promise<void> {
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) throw new Error('DATABASE_URL belum diisi (cek hms_api/.env)');
+
+  const prisma = createPrismaClient(databaseUrl);
+  try {
+    const existing = await prisma.organization.findUnique({ where: { code: ORG_CODE } });
+    if (existing) {
+      console.log(`Seed dilewati: organisasi ${ORG_CODE} sudah ada.`);
+      return;
+    }
+
+    // `||` bukan `??`: SEED_OWNER_PASSWORD= (kosong) di .env harus tetap menghasilkan password acak
+    const ownerPassword = process.env.SEED_OWNER_PASSWORD || randomBytes(12).toString('base64url');
+    const passwordHash = await hash(ownerPassword);
+
+    const summary = await prisma.$transaction(
+      async (tx) => {
+        const organizationId = newId();
+        await tx.organization.create({ data: { id: organizationId, code: ORG_CODE, name: 'Kovalen Demo Group' } });
+
+        const hdk01 = await seedProperty(tx, organizationId, {
+          code: 'HDK01',
+          name: 'Hotel Demo Kovalen Bandung',
+          city: 'Bandung',
+          roomTypes: ROOM_TYPES_HDK01,
+          rooms: ROOMS_HDK01,
+        });
+        const hdk02 = await seedProperty(tx, organizationId, {
+          code: 'HDK02',
+          name: 'Hotel Demo Kovalen Lembang',
+          city: 'Lembang',
+          roomTypes: ROOM_TYPES_HDK02,
+          rooms: ROOMS_HDK02,
+        });
+
+        // Role default + izin
+        const roleIds = new Map<string, string>();
+        for (const role of ROLES) {
+          const id = newId();
+          roleIds.set(role.code, id);
+          await tx.role.create({
+            data: {
+              id,
+              organizationId,
+              code: role.code,
+              name: role.name,
+              level: role.level,
+              isSystem: true,
+              permissions: {
+                create: Object.entries(role.grants).flatMap(([feature, actions]) =>
+                  (actions ?? []).map((action) => ({ feature, action })),
+                ),
+              },
+            },
+          });
+        }
+
+        // User owner dengan akses tingkat organisasi
+        const ownerId = newId();
+        await tx.user.create({
+          data: {
+            id: ownerId,
+            organizationId,
+            username: 'owner',
+            fullName: 'Owner Demo',
+            passwordHash,
+            mustChangePassword: true,
+            orgRoles: { create: { organizationId, roleId: roleIds.get('OWNER')! } },
+          },
+        });
+
+        await tx.auditLog.create({
+          data: { id: newId(), category: 'SYSTEM', action: 'seed.demo', after: { organization: ORG_CODE, properties: ['HDK01', 'HDK02'] } },
+        });
+
+        return { hdk01, hdk02 };
+      },
+      { timeout: 60_000 },
+    );
+
+    const [rooms, accounts, roles] = await Promise.all([prisma.room.count(), prisma.account.count(), prisma.role.count()]);
+    console.log('Seed hotel demo selesai');
+    console.log(`  Properti : HDK01 (${summary.hdk01}), HDK02 (${summary.hdk02})`);
+    console.log(`  Kamar    : ${rooms}`);
+    console.log(`  Akun COA : ${accounts}`);
+    console.log(`  Role     : ${roles}`);
+    console.log('  Login    : username "owner"');
+    if (!process.env.SEED_OWNER_PASSWORD) {
+      console.log(`  Password : ${ownerPassword}   ← catat sekarang; wajib diganti saat login pertama`);
+    }
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
+main().catch((error: unknown) => {
+  console.error(error);
+  process.exit(1);
+});

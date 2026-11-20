@@ -1,0 +1,60 @@
+/**
+ * Katalog pesan error per bahasa. Kunci = kode error di AppError.
+ * Bahasa dipilih dari header Accept-Language (id/en), default id.
+ * Placeholder {nama} diisi dari AppError.params.
+ */
+export const SUPPORTED_LANGUAGES = ['id', 'en'] as const;
+export type Language = (typeof SUPPORTED_LANGUAGES)[number];
+
+type Catalog = Record<string, string>;
+
+const id: Catalog = {
+  INTERNAL_ERROR: 'Terjadi kesalahan pada server',
+  ROUTE_NOT_FOUND: 'Endpoint tidak ditemukan',
+  NOT_FOUND: 'Data tidak ditemukan',
+  VALIDATION_FAILED: 'Data yang dikirim tidak valid',
+  UNAUTHENTICATED: 'Silakan login terlebih dahulu',
+  TOKEN_INVALID: 'Sesi tidak valid atau sudah berakhir, silakan login ulang',
+  PASSWORD_CHANGE_REQUIRED: 'Anda wajib mengganti password sebelum melanjutkan',
+  INVALID_CREDENTIALS: 'Username atau password salah',
+  ACCOUNT_LOCKED: 'Akun dikunci sementara karena terlalu banyak percobaan login. Coba lagi dalam {minutes} menit',
+  ACCOUNT_INACTIVE: 'Akun tidak aktif. Hubungi administrator',
+  TOO_MANY_REQUESTS: 'Terlalu banyak permintaan, coba lagi sebentar lagi',
+  REFRESH_TOKEN_INVALID: 'Sesi tidak valid atau sudah berakhir, silakan login ulang',
+  REFRESH_TOKEN_REUSED: 'Sesi dibatalkan karena terdeteksi pemakaian ulang token. Silakan login ulang',
+  CURRENT_PASSWORD_WRONG: 'Password saat ini salah',
+  PASSWORD_POLICY: 'Password baru tidak memenuhi ketentuan',
+  DEVICE_INACTIVE: 'Perangkat ini dinonaktifkan. Hubungi administrator',
+};
+
+const en: Catalog = {
+  INTERNAL_ERROR: 'An internal server error occurred',
+  ROUTE_NOT_FOUND: 'Endpoint not found',
+  NOT_FOUND: 'Data not found',
+  VALIDATION_FAILED: 'The submitted data is invalid',
+  UNAUTHENTICATED: 'Please log in first',
+  TOKEN_INVALID: 'Your session is invalid or has expired, please log in again',
+  PASSWORD_CHANGE_REQUIRED: 'You must change your password before continuing',
+  INVALID_CREDENTIALS: 'Incorrect username or password',
+  ACCOUNT_LOCKED: 'Account temporarily locked due to too many login attempts. Try again in {minutes} minutes',
+  ACCOUNT_INACTIVE: 'Account is inactive. Contact your administrator',
+  TOO_MANY_REQUESTS: 'Too many requests, please try again shortly',
+  REFRESH_TOKEN_INVALID: 'Your session is invalid or has expired, please log in again',
+  REFRESH_TOKEN_REUSED: 'Session revoked because token reuse was detected. Please log in again',
+  CURRENT_PASSWORD_WRONG: 'Current password is incorrect',
+  PASSWORD_POLICY: 'The new password does not meet the requirements',
+  DEVICE_INACTIVE: 'This device has been deactivated. Contact your administrator',
+};
+
+const catalogs: Record<Language, Catalog> = { id, en };
+
+export function resolveLanguage(acceptLanguage: string | undefined): Language {
+  const first = acceptLanguage?.split(',')[0]?.trim().slice(0, 2).toLowerCase();
+  return (SUPPORTED_LANGUAGES as readonly string[]).includes(first ?? '') ? (first as Language) : 'id';
+}
+
+export function translate(code: string, language: Language, params?: Record<string, string | number>): string | undefined {
+  const template = catalogs[language][code] ?? catalogs.id[code];
+  if (!template) return undefined;
+  return template.replace(/\{(\w+)\}/g, (_, key: string) => String(params?.[key] ?? `{${key}}`));
+}

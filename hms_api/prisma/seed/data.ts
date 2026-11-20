@@ -1,0 +1,233 @@
+import type { AccountType, DepartmentCategory, NormalBalance } from '../../src/generated/prisma/client.js';
+import { ALL, CRU, CRUD, FEATURES, READ, type PermissionGrant } from '../../src/core/auth/permissions.js';
+
+type I18n = { id: string; en: string };
+
+// ─── Departemen USALI ───────────────────────────────────────
+export const DEPARTMENTS: { code: string; name: I18n; category: DepartmentCategory }[] = [
+  { code: 'ROOMS', name: { id: 'Kamar', en: 'Rooms' }, category: 'OPERATED' },
+  { code: 'FNB', name: { id: 'Makanan & Minuman', en: 'Food & Beverage' }, category: 'OPERATED' },
+  { code: 'OOD', name: { id: 'Departemen Operasional Lain', en: 'Other Operated Departments' }, category: 'OPERATED' },
+  { code: 'MISC', name: { id: 'Pendapatan Lain-lain', en: 'Miscellaneous Income' }, category: 'OPERATED' },
+  { code: 'AG', name: { id: 'Administrasi & Umum', en: 'Administrative & General' }, category: 'UNDISTRIBUTED' },
+  { code: 'IT', name: { id: 'Informasi & Telekomunikasi', en: 'Information & Telecommunication Systems' }, category: 'UNDISTRIBUTED' },
+  { code: 'SM', name: { id: 'Penjualan & Pemasaran', en: 'Sales & Marketing' }, category: 'UNDISTRIBUTED' },
+  { code: 'POM', name: { id: 'Pemeliharaan Properti', en: 'Property Operation & Maintenance' }, category: 'UNDISTRIBUTED' },
+  { code: 'UTIL', name: { id: 'Utilitas', en: 'Utilities' }, category: 'UNDISTRIBUTED' },
+  { code: 'FIXED', name: { id: 'Biaya Tetap', en: 'Fixed Charges' }, category: 'FIXED_CHARGES' },
+];
+
+// ─── Chart of Accounts (template USALI ringkas, draf untuk direview akuntan) ───
+type AccountSeed = {
+  code: string;
+  name: I18n;
+  type: AccountType;
+  normal: NormalBalance;
+  section?: string;
+  dept?: string;
+};
+
+const a = (code: string, id: string, en: string, type: AccountType, normal: NormalBalance, section?: string, dept?: string): AccountSeed => ({
+  code,
+  name: { id, en },
+  type,
+  normal,
+  ...(section ? { section } : {}),
+  ...(dept ? { dept } : {}),
+});
+
+export const ACCOUNTS: AccountSeed[] = [
+  // 1xxx Aset
+  a('1100', 'Kas Front Office', 'Cash - Front Office', 'ASSET', 'DEBIT', 'CURRENT_ASSETS'),
+  a('1110', 'Kas Kecil', 'Petty Cash', 'ASSET', 'DEBIT', 'CURRENT_ASSETS'),
+  a('1120', 'Bank Operasional', 'Operating Bank Account', 'ASSET', 'DEBIT', 'CURRENT_ASSETS'),
+  a('1130', 'Kliring Kartu Kredit/Debit', 'Card Clearing', 'ASSET', 'DEBIT', 'CURRENT_ASSETS'),
+  a('1140', 'Kliring QRIS & Payment Gateway', 'QRIS & Payment Gateway Clearing', 'ASSET', 'DEBIT', 'CURRENT_ASSETS'),
+  a('1200', 'Guest Ledger (Piutang Tamu In-House)', 'Guest Ledger', 'ASSET', 'DEBIT', 'CURRENT_ASSETS'),
+  a('1210', 'City Ledger (Piutang Usaha)', 'City Ledger', 'ASSET', 'DEBIT', 'CURRENT_ASSETS'),
+  a('1220', 'Cadangan Kerugian Piutang', 'Allowance for Doubtful Accounts', 'ASSET', 'CREDIT', 'CURRENT_ASSETS'),
+  a('1300', 'Persediaan Makanan & Minuman', 'Food & Beverage Inventory', 'ASSET', 'DEBIT', 'CURRENT_ASSETS'),
+  a('1310', 'Persediaan Umum', 'General Store Inventory', 'ASSET', 'DEBIT', 'CURRENT_ASSETS'),
+  a('1400', 'Biaya Dibayar di Muka', 'Prepaid Expenses', 'ASSET', 'DEBIT', 'CURRENT_ASSETS'),
+  a('1500', 'Bangunan', 'Buildings', 'ASSET', 'DEBIT', 'FIXED_ASSETS'),
+  a('1510', 'Perabot, Peralatan & Perlengkapan (FF&E)', 'Furniture, Fixtures & Equipment', 'ASSET', 'DEBIT', 'FIXED_ASSETS'),
+  a('1520', 'Kendaraan', 'Vehicles', 'ASSET', 'DEBIT', 'FIXED_ASSETS'),
+  a('1590', 'Akumulasi Penyusutan', 'Accumulated Depreciation', 'ASSET', 'CREDIT', 'FIXED_ASSETS'),
+  a('1600', 'Operating Supplies & Equipment (OS&E)', 'Operating Supplies & Equipment', 'ASSET', 'DEBIT', 'OTHER_ASSETS'),
+  // 2xxx Liabilitas
+  a('2100', 'Utang Usaha', 'Accounts Payable', 'LIABILITY', 'CREDIT', 'CURRENT_LIABILITIES'),
+  a('2110', 'Deposit Tamu', 'Advance Deposits', 'LIABILITY', 'CREDIT', 'CURRENT_LIABILITIES'),
+  a('2120', 'Pendapatan Diterima di Muka', 'Deferred Revenue', 'LIABILITY', 'CREDIT', 'CURRENT_LIABILITIES'),
+  a('2200', 'Utang PBJT', 'PBJT Payable', 'LIABILITY', 'CREDIT', 'CURRENT_LIABILITIES'),
+  a('2210', 'Utang PPN Keluaran', 'VAT Payable', 'LIABILITY', 'CREDIT', 'CURRENT_LIABILITIES'),
+  a('2220', 'Utang PPh 21', 'Income Tax Art. 21 Payable', 'LIABILITY', 'CREDIT', 'CURRENT_LIABILITIES'),
+  a('2230', 'Utang PPh 23', 'Income Tax Art. 23 Payable', 'LIABILITY', 'CREDIT', 'CURRENT_LIABILITIES'),
+  a('2240', 'Utang Service Charge Karyawan', 'Service Charge Payable', 'LIABILITY', 'CREDIT', 'CURRENT_LIABILITIES'),
+  a('2300', 'Biaya Masih Harus Dibayar', 'Accrued Expenses', 'LIABILITY', 'CREDIT', 'CURRENT_LIABILITIES'),
+  a('2400', 'Utang Bank', 'Bank Loans', 'LIABILITY', 'CREDIT', 'LONG_TERM_LIABILITIES'),
+  // 3xxx Ekuitas
+  a('3100', 'Modal Disetor', 'Paid-in Capital', 'EQUITY', 'CREDIT', 'EQUITY'),
+  a('3200', 'Laba Ditahan', 'Retained Earnings', 'EQUITY', 'CREDIT', 'EQUITY'),
+  a('3300', 'Laba Tahun Berjalan', 'Current Year Earnings', 'EQUITY', 'CREDIT', 'EQUITY'),
+  // 4xxx Pendapatan
+  a('4100', 'Pendapatan Kamar', 'Room Revenue', 'REVENUE', 'CREDIT', 'ROOMS', 'ROOMS'),
+  a('4110', 'Pendapatan No-show & Pembatalan', 'No-show & Cancellation Revenue', 'REVENUE', 'CREDIT', 'ROOMS', 'ROOMS'),
+  a('4190', 'Allowance Kamar', 'Rooms Allowances', 'CONTRA_REVENUE', 'DEBIT', 'ROOMS', 'ROOMS'),
+  a('4200', 'Pendapatan Makanan', 'Food Revenue', 'REVENUE', 'CREDIT', 'FNB', 'FNB'),
+  a('4210', 'Pendapatan Minuman', 'Beverage Revenue', 'REVENUE', 'CREDIT', 'FNB', 'FNB'),
+  a('4220', 'Pendapatan Banquet & Ruang Meeting', 'Banquet & Meeting Room Revenue', 'REVENUE', 'CREDIT', 'FNB', 'FNB'),
+  a('4290', 'Allowance F&B', 'F&B Allowances', 'CONTRA_REVENUE', 'DEBIT', 'FNB', 'FNB'),
+  a('4300', 'Pendapatan Laundry Tamu', 'Guest Laundry Revenue', 'REVENUE', 'CREDIT', 'OOD', 'OOD'),
+  a('4310', 'Pendapatan Spa', 'Spa Revenue', 'REVENUE', 'CREDIT', 'OOD', 'OOD'),
+  a('4320', 'Pendapatan Transportasi', 'Transportation Revenue', 'REVENUE', 'CREDIT', 'OOD', 'OOD'),
+  a('4400', 'Pendapatan Lain-lain', 'Miscellaneous Income', 'REVENUE', 'CREDIT', 'MISC', 'MISC'),
+  // 5xxx Harga pokok
+  a('5200', 'HPP Makanan', 'Cost of Food Sales', 'COST_OF_SALES', 'DEBIT', 'FNB', 'FNB'),
+  a('5210', 'HPP Minuman', 'Cost of Beverage Sales', 'COST_OF_SALES', 'DEBIT', 'FNB', 'FNB'),
+  // 6xxx Biaya tenaga kerja (departemen diisi di baris jurnal)
+  a('6100', 'Gaji & Upah', 'Salaries & Wages', 'EXPENSE', 'DEBIT', 'LABOR'),
+  a('6110', 'Tunjangan & BPJS', 'Employee Benefits', 'EXPENSE', 'DEBIT', 'LABOR'),
+  // 7xxx Biaya departemen operasional
+  a('7100', 'Amenities & Perlengkapan Tamu', 'Guest Supplies', 'EXPENSE', 'DEBIT', 'ROOMS', 'ROOMS'),
+  a('7110', 'Komisi Travel Agent & OTA', 'Commissions', 'EXPENSE', 'DEBIT', 'ROOMS', 'ROOMS'),
+  a('7120', 'Laundry & Linen', 'Laundry & Linen', 'EXPENSE', 'DEBIT', 'ROOMS', 'ROOMS'),
+  a('7200', 'Perlengkapan Operasional F&B', 'F&B Operating Supplies', 'EXPENSE', 'DEBIT', 'FNB', 'FNB'),
+  // 8xxx Undistributed
+  a('8100', 'Biaya Administrasi & Umum', 'Administrative & General Expenses', 'EXPENSE', 'DEBIT', 'A_AND_G', 'AG'),
+  a('8110', 'Biaya Kartu Kredit & Payment Gateway', 'Credit Card & Payment Fees', 'EXPENSE', 'DEBIT', 'A_AND_G', 'AG'),
+  a('8200', 'Biaya Penjualan & Pemasaran', 'Sales & Marketing Expenses', 'EXPENSE', 'DEBIT', 'S_AND_M', 'SM'),
+  a('8300', 'Biaya Pemeliharaan Properti', 'Property Operation & Maintenance', 'EXPENSE', 'DEBIT', 'POM', 'POM'),
+  a('8400', 'Listrik', 'Electricity', 'EXPENSE', 'DEBIT', 'UTILITIES', 'UTIL'),
+  a('8410', 'Air', 'Water', 'EXPENSE', 'DEBIT', 'UTILITIES', 'UTIL'),
+  a('8420', 'Gas & BBM', 'Gas & Fuel', 'EXPENSE', 'DEBIT', 'UTILITIES', 'UTIL'),
+  a('8500', 'Biaya IT & Telekomunikasi', 'Information & Telecommunication', 'EXPENSE', 'DEBIT', 'IT', 'IT'),
+  // 9xxx Biaya tetap dan non-operasional
+  a('9100', 'Sewa', 'Rent', 'EXPENSE', 'DEBIT', 'FIXED_CHARGES', 'FIXED'),
+  a('9200', 'Asuransi Properti', 'Property Insurance', 'EXPENSE', 'DEBIT', 'FIXED_CHARGES', 'FIXED'),
+  a('9300', 'Pajak Bumi & Bangunan', 'Property Taxes', 'EXPENSE', 'DEBIT', 'FIXED_CHARGES', 'FIXED'),
+  a('9400', 'Beban Penyusutan', 'Depreciation Expense', 'EXPENSE', 'DEBIT', 'FIXED_CHARGES', 'FIXED'),
+  a('9500', 'Beban Bunga', 'Interest Expense', 'EXPENSE', 'DEBIT', 'NON_OPERATING'),
+  a('9900', 'Selisih Kurs', 'Foreign Exchange Gain/Loss', 'EXPENSE', 'DEBIT', 'NON_OPERATING'),
+];
+
+// ─── Pajak (default; tiap hotel bisa mengubah) ─────────────
+export const TAX_TYPES = [
+  { code: 'SERVICE', name: { id: 'Service Charge', en: 'Service Charge' }, sequence: 1, rate: '0.100000', base: 'NET' as const },
+  { code: 'PBJT', name: { id: 'PBJT (Pajak Hotel & Restoran)', en: 'Regional Hotel & Restaurant Tax' }, sequence: 2, rate: '0.100000', base: 'NET_PLUS_PREVIOUS' as const },
+  { code: 'PPN', name: { id: 'PPN', en: 'VAT' }, sequence: 3, rate: '0.110000', base: 'NET' as const },
+];
+
+// ─── Kode transaksi + aturan posting ────────────────────────
+// component: BASE atau kode pajak; [akun debit, akun kredit]
+type TrxSeed = {
+  code: string;
+  name: I18n;
+  group: 'ROOM' | 'FNB' | 'OTHER_REVENUE' | 'ALLOWANCE' | 'PAYMENT' | 'DEPOSIT';
+  dept?: string;
+  taxes: string[];
+  rules: Record<string, [string, string]>;
+};
+
+const GL = '1200'; // guest ledger
+const chargeRules = (revenue: string) => ({ BASE: [GL, revenue], SERVICE: [GL, '2240'], PBJT: [GL, '2200'] }) as Record<string, [string, string]>;
+
+export const TRANSACTION_CODES: TrxSeed[] = [
+  { code: 'RM', name: { id: 'Room Charge', en: 'Room Charge' }, group: 'ROOM', dept: 'ROOMS', taxes: ['SERVICE', 'PBJT'], rules: chargeRules('4100') },
+  { code: 'RMNS', name: { id: 'No-show / Pembatalan', en: 'No-show / Cancellation' }, group: 'ROOM', dept: 'ROOMS', taxes: ['SERVICE', 'PBJT'], rules: chargeRules('4110') },
+  { code: 'FBF', name: { id: 'Makanan', en: 'Food' }, group: 'FNB', dept: 'FNB', taxes: ['SERVICE', 'PBJT'], rules: chargeRules('4200') },
+  { code: 'FBB', name: { id: 'Minuman', en: 'Beverage' }, group: 'FNB', dept: 'FNB', taxes: ['SERVICE', 'PBJT'], rules: chargeRules('4210') },
+  { code: 'MTG', name: { id: 'Sewa Ruang Meeting', en: 'Meeting Room Rental' }, group: 'FNB', dept: 'FNB', taxes: ['SERVICE', 'PBJT'], rules: chargeRules('4220') },
+  { code: 'LDY', name: { id: 'Laundry Tamu', en: 'Guest Laundry' }, group: 'OTHER_REVENUE', dept: 'OOD', taxes: ['SERVICE', 'PBJT'], rules: chargeRules('4300') },
+  { code: 'TRP', name: { id: 'Transportasi', en: 'Transportation' }, group: 'OTHER_REVENUE', dept: 'OOD', taxes: [], rules: { BASE: [GL, '4320'] } },
+  { code: 'RENT', name: { id: 'Sewa Ruang Usaha (PPN)', en: 'Commercial Space Rental (VAT)' }, group: 'OTHER_REVENUE', dept: 'MISC', taxes: ['PPN'], rules: { BASE: [GL, '4400'], PPN: [GL, '2210'] } },
+  { code: 'ALWRM', name: { id: 'Allowance Kamar', en: 'Room Allowance' }, group: 'ALLOWANCE', dept: 'ROOMS', taxes: [], rules: { BASE: ['4190', GL] } },
+  { code: 'CASH', name: { id: 'Pembayaran Tunai', en: 'Cash Payment' }, group: 'PAYMENT', taxes: [], rules: { BASE: ['1100', GL] } },
+  { code: 'CARD', name: { id: 'Pembayaran Kartu', en: 'Card Payment' }, group: 'PAYMENT', taxes: [], rules: { BASE: ['1130', GL] } },
+  { code: 'QRIS', name: { id: 'Pembayaran QRIS', en: 'QRIS Payment' }, group: 'PAYMENT', taxes: [], rules: { BASE: ['1140', GL] } },
+  { code: 'TRF', name: { id: 'Transfer Bank', en: 'Bank Transfer' }, group: 'PAYMENT', taxes: [], rules: { BASE: ['1120', GL] } },
+  { code: 'CL', name: { id: 'Transfer ke City Ledger', en: 'Transfer to City Ledger' }, group: 'PAYMENT', taxes: [], rules: { BASE: ['1210', GL] } },
+  { code: 'DEP', name: { id: 'Deposit Tunai', en: 'Cash Deposit' }, group: 'DEPOSIT', taxes: [], rules: { BASE: ['1100', '2110'] } },
+];
+
+// ─── Hotel demo ─────────────────────────────────────────────
+export const ROOM_TYPES_HDK01 = [
+  { code: 'STD', name: { id: 'Standar', en: 'Standard' }, maxAdults: 2, maxChildren: 1 },
+  { code: 'SUP', name: { id: 'Superior', en: 'Superior' }, maxAdults: 2, maxChildren: 1 },
+  { code: 'DLX', name: { id: 'Deluks', en: 'Deluxe' }, maxAdults: 3, maxChildren: 1 },
+  { code: 'STE', name: { id: 'Suite', en: 'Suite' }, maxAdults: 4, maxChildren: 2 },
+];
+
+/** [lantai, nomor awal, nomor akhir, room type] */
+export const ROOMS_HDK01: [number, number, number, string][] = [
+  [1, 101, 110, 'STD'],
+  [2, 201, 210, 'STD'],
+  [3, 301, 312, 'SUP'],
+  [4, 401, 406, 'DLX'],
+  [4, 407, 408, 'STE'],
+];
+
+export const ROOM_TYPES_HDK02 = ROOM_TYPES_HDK01.slice(0, 2);
+export const ROOMS_HDK02: [number, number, number, string][] = [
+  [1, 101, 108, 'STD'],
+  [1, 109, 110, 'SUP'],
+];
+
+// ─── Role default ───────────────────────────────────────────
+const everything: PermissionGrant = Object.fromEntries(FEATURES.map((f) => [f, ALL]));
+
+const masterRead: PermissionGrant = { property: READ, building: READ, floor: READ, room_type: READ, room: READ, department: READ };
+
+export const ROLES: { code: string; name: I18n; level: number; grants: PermissionGrant }[] = [
+  { code: 'OWNER', name: { id: 'Pemilik', en: 'Owner' }, level: 1, grants: everything },
+  {
+    code: 'GM',
+    name: { id: 'General Manager', en: 'General Manager' },
+    level: 2,
+    grants: { ...everything, organization: READ, license: READ, role: CRU },
+  },
+  {
+    code: 'FO_MANAGER',
+    name: { id: 'Front Office Manager', en: 'Front Office Manager' },
+    level: 10,
+    grants: { ...masterRead, room: ['read', 'update', 'approve'], user: READ, audit_log: READ, business_date: READ, setting: READ, transaction_code: READ, tax: READ },
+  },
+  { code: 'RECEPTIONIST', name: { id: 'Resepsionis', en: 'Receptionist' }, level: 20, grants: { ...masterRead, business_date: READ, transaction_code: READ } },
+  {
+    code: 'NIGHT_AUDITOR',
+    name: { id: 'Night Auditor', en: 'Night Auditor' },
+    level: 20,
+    grants: { ...masterRead, business_date: ['read', 'update'], journal: READ, audit_log: READ, transaction_code: READ, tax: READ },
+  },
+  { code: 'EXEC_HOUSEKEEPER', name: { id: 'Executive Housekeeper', en: 'Executive Housekeeper' }, level: 10, grants: { ...masterRead, room: ['read', 'update', 'approve'] } },
+  { code: 'ROOM_ATTENDANT', name: { id: 'Room Attendant', en: 'Room Attendant' }, level: 30, grants: { floor: READ, room: ['read', 'update'] } },
+  { code: 'ENGINEER', name: { id: 'Teknisi', en: 'Engineer' }, level: 30, grants: { floor: READ, room: READ } },
+  { code: 'FNB_MANAGER', name: { id: 'F&B Manager', en: 'F&B Manager' }, level: 10, grants: { property: READ, department: READ, transaction_code: READ, tax: READ } },
+  { code: 'OUTLET_CASHIER', name: { id: 'Kasir Outlet', en: 'Outlet Cashier' }, level: 30, grants: { property: READ, transaction_code: READ } },
+  { code: 'PURCHASING', name: { id: 'Purchasing', en: 'Purchasing' }, level: 20, grants: { property: READ, department: READ, cost_center: READ } },
+  { code: 'STOREKEEPER', name: { id: 'Storekeeper', en: 'Storekeeper' }, level: 30, grants: { property: READ, department: READ } },
+  {
+    code: 'ACCOUNTANT',
+    name: { id: 'Akuntan', en: 'Accountant' },
+    level: 10,
+    grants: {
+      property: READ,
+      department: CRU,
+      cost_center: CRUD,
+      fiscal_period: ['read', 'update', 'approve'],
+      account: CRU,
+      journal: ['create', 'read', 'approve'],
+      transaction_code: CRU,
+      posting_rule: CRU,
+      tax: CRU,
+      audit_log: READ,
+      business_date: READ,
+    },
+  },
+  {
+    code: 'INCOME_AUDITOR',
+    name: { id: 'Income Auditor', en: 'Income Auditor' },
+    level: 20,
+    grants: { property: READ, account: READ, journal: ['create', 'read'], transaction_code: READ, tax: READ, business_date: READ, audit_log: READ },
+  },
+  { code: 'HR', name: { id: 'HR', en: 'Human Resources' }, level: 10, grants: { property: READ, department: READ, user: CRU, role: READ } },
+];

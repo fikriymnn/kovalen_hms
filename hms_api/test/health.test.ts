@@ -1,17 +1,14 @@
-import { pino } from 'pino';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { createApp } from '../src/app.js';
 import type { HealthProbe } from '../src/core/infra/dependencies.js';
-
-const logger = pino({ level: 'silent' });
+import { buildTestApp } from './helpers/app.js';
 const up: HealthProbe = async () => {};
 const down: HealthProbe = async () => {
   throw new Error('connection refused');
 };
 
 function appWith(probes: Record<string, HealthProbe>) {
-  return createApp({ env: { CORS_ORIGINS: [] }, logger, deps: { probes } });
+  return buildTestApp({ probes });
 }
 
 describe('GET /api/v1/health', () => {
