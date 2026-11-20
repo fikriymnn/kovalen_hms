@@ -452,8 +452,8 @@ model SettingHistory {
 model DocumentSequence {
   propertyId String   @map("property_id") @db.Uuid
   docType    String   @map("doc_type")
-  period     String   @db.VarChar(4)
-  prefix     String
+  /// Kunci periode reset: ALL (tidak reset), YYYY, YYYYMM, YYYYMMDD
+  period     String   @db.VarChar(8)
   nextNumber Int      @default(1) @map("next_number")
   updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 

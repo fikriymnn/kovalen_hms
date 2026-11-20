@@ -46,6 +46,9 @@ const id: Catalog = {
   DUPLICATE_VALUE: 'Data dengan nilai yang sama sudah ada',
   BULK_LIMIT: 'Maksimal {max} data sekali proses',
   IN_USE: 'Tidak bisa dinonaktifkan karena masih dipakai data aktif lain',
+  SETTING_NOT_FOUND: 'Setting tidak dikenal',
+  BUSINESS_DATE_CHANGED: 'Business date sudah berubah. Muat ulang lalu coba lagi',
+  NEXT_NUMBER_TOO_LOW: 'Nomor berikutnya tidak boleh lebih kecil dari counter sekarang ({current})',
 };
 
 const en: Catalog = {
@@ -86,6 +89,9 @@ const en: Catalog = {
   DUPLICATE_VALUE: 'A record with the same value already exists',
   BULK_LIMIT: 'At most {max} records per request',
   IN_USE: 'Cannot deactivate: still used by other active records',
+  SETTING_NOT_FOUND: 'Unknown setting',
+  BUSINESS_DATE_CHANGED: 'The business date has changed. Reload and try again',
+  NEXT_NUMBER_TOO_LOW: 'The next number cannot be lower than the current counter ({current})',
 };
 
 const catalogs: Record<Language, Catalog> = { id, en };

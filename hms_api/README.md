@@ -17,7 +17,7 @@ docker compose -f docker/compose.dev.yml logs -f api      # lihat log API
 Perintah database dijalankan di dalam container API:
 
 ```bash
-docker compose -f docker/compose.dev.yml exec api npx prisma migrate dev
+docker compose -f docker/compose.dev.yml exec api npm run db:migrate
 docker compose -f docker/compose.dev.yml exec api npm run db:seed
 docker compose -f docker/compose.dev.yml exec api npm test
 ```
@@ -36,7 +36,7 @@ cd hms_api
 cp .env.example .env
 npm install
 npm run db:generate      # generate Prisma Client
-npx prisma migrate dev   # buat/jalankan migrasi database
+npm run db:migrate       # buat/jalankan migrasi + generate Prisma Client
 npm run db:seed          # hotel demo: 2 properti, 50 kamar, COA, role, user owner
 npm run dev
 ```
@@ -142,6 +142,28 @@ Setiap resource punya `GET /` (daftar), `GET /{id}`, `POST /` dan `PATCH /{id}`.
 
 Menambah master data baru cukup satu definisi `CrudResource` di `src/modules/master-data/resources.ts` (lihat `src/core/crud/crud.ts`).
 
+### Settings, penomoran dokumen, business date
+
+| Endpoint | Izin | Keterangan |
+|---|---|---|
+| `GET /api/v1/settings?group=` | `setting:read` | Semua setting hotel; yang belum diubah memakai default |
+| `PUT /api/v1/settings/{key}` | `setting:update` | Ubah nilai `{ value }`, divalidasi sesuai tipe |
+| `DELETE /api/v1/settings/{key}` | `setting:update` | Kembali ke default |
+| `GET /api/v1/settings/{key}/history` | `setting:read` | Riwayat perubahan |
+| `GET /api/v1/numbering` | `setting:read` | Format, counter, dan contoh nomor berikutnya per jenis dokumen |
+| `POST /api/v1/numbering/preview` | `setting:read` | Uji format tanpa menyimpan |
+| `PUT/DELETE /api/v1/numbering/{docType}` | `setting:update` | Ubah format / kembali ke default |
+| `PUT /api/v1/numbering/{docType}/next-number` | `setting:update` | Lanjutkan nomor dari sistem lama (hanya boleh naik) |
+| `GET /api/v1/business-date` | `business_date:read` | Tanggal operasional hotel |
+
+Format nomor disusun dari token `{PROP}` `{YYYY}` `{YY}` `{MM}` `{DD}` `{SEQ}` / `{SEQ:5}` plus teks bebas, misal `INV/{PROP}/{YY}{MM}/{SEQ:5}` → `INV/HDK01/2611/00001`. Reset: `NEVER`, `YEARLY`, `MONTHLY`, `DAILY`; format dengan reset wajib memuat tanggal periodenya agar tidak ada nomor kembar. Tanggal diambil dari business date, bukan jam komputer.
+
+Di kode:
+
+- `nextDocumentNumber(tx, propertyId, 'INVOICE')`: panggil di transaksi yang sama dengan pembuatan dokumen. Bila transaksi batal, nomor tidak terpakai (tidak ada lompatan); transaksi bersamaan tidak mendapat nomor kembar
+- `getSetting(db, propertyId, SETTINGS.roundingUnit)`: nilai bertipe, default bila belum diubah. Setting baru ditambah di `src/core/settings/catalog.ts`
+- `getBusinessDate(db, propertyId)` dan `advanceBusinessDate(tx, propertyId, expected)` (untuk night audit). Database menolak business date mundur, melompat, atau dihapus
+
 ### Pengaman database
 
 Migrasi `db_guards` memasang aturan yang berlaku walaupun ada bug di kode atau query manual:
@@ -170,10 +192,10 @@ Cek:
 | `npm run lint` | ESLint |
 | `npm test` | Vitest + Supertest |
 | `npm run db:generate` | Generate Prisma Client ke `src/generated/prisma` |
-| `npm run db:migrate` | Buat dan jalankan migrasi (pengembangan) |
+| `npm run db:migrate` | Buat dan jalankan migrasi, lalu generate Prisma Client (pengembangan) |
 | `npm run db:deploy` | Jalankan migrasi (produksi) |
 | `npm run db:seed` | Isi data hotel demo (dilewati jika sudah ada) |
-| `npm run db:reset` | Hapus semua data, jalankan ulang migrasi + seed (hanya development) |
+| `npm run db:reset` | Hapus semua data dan jalankan ulang migrasi; lanjutkan dengan `npm run db:seed` (hanya development) |
 | `npm run db:studio` | Prisma Studio: lihat/edit data di browser |
 | `npm run user:reset-password -- <username> [password]` | Reset password user dari server (lupa password / akun terkunci) |
 | `npm run openapi:export` | Tulis spesifikasi ke `packages/api_contract/openapi.json` |

@@ -1,13 +1,14 @@
 import { createDocument, type ZodOpenApiPathsObject } from 'zod-openapi';
 import { authPaths } from '../../modules/auth/auth.openapi.js';
 import { masterDataPaths } from '../../modules/master-data/master-data.routes.js';
+import { settingsPaths } from '../../modules/settings/settings.openapi.js';
 import { healthPaths } from '../../modules/health/health.openapi.js';
 import { rolesPaths } from '../../modules/roles/roles.openapi.js';
 import { usersPaths } from '../../modules/users/users.openapi.js';
 import { APP_VERSION } from '../../version.js';
 
 /** Daftar path per modul. Modul baru menambahkan path-nya di sini. */
-const modulePaths: ZodOpenApiPathsObject[] = [healthPaths, authPaths, rolesPaths, usersPaths, masterDataPaths];
+const modulePaths: ZodOpenApiPathsObject[] = [healthPaths, authPaths, rolesPaths, usersPaths, masterDataPaths, settingsPaths];
 
 export function buildOpenApiDocument() {
   return createDocument({
@@ -28,6 +29,8 @@ export function buildOpenApiDocument() {
       { name: 'Roles', description: 'Role, izin per fitur, batas approval' },
       { name: 'Users', description: 'User, akses per hotel/organisasi, reset password' },
       { name: 'Master Data', description: 'Profil hotel, gedung, lantai, tipe kamar, kamar, departemen, cost center' },
+      { name: 'Settings', description: 'Setting per hotel dan business date' },
+      { name: 'Numbering', description: 'Format penomoran dokumen per hotel' },
     ],
     components: {
       securitySchemes: {
