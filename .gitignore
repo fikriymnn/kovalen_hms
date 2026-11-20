@@ -37,3 +37,6 @@ hms_app/windows/flutter/ephemeral/
 docker/data/
 *.sqlite
 backups/
+
+# Prisma Client hasil generate
+hms_api/src/generated/

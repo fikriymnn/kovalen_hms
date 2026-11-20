@@ -1,0 +1,58 @@
+# Lingkungan pengembangan Kovalen HMS
+# Jalankan dari root repo: docker compose -f docker/compose.dev.yml up -d
+name: kovalen-hms-dev
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: hms
+      POSTGRES_PASSWORD: hms_dev_password
+      POSTGRES_DB: kovalen_hms
+      TZ: UTC
+    ports:
+      - "5432:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hms -d kovalen_hms"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Opsional: API di dalam Docker. Untuk pengembangan harian lebih cepat `npm run dev` langsung.
+  # Jalankan dengan: docker compose -f docker/compose.dev.yml --profile api up -d
+  api:
+    profiles: ["api"]
+    build:
+      context: ../hms_api
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      LOG_LEVEL: info
+      DATABASE_URL: postgresql://hms:hms_dev_password@db:5432/kovalen_hms?schema=public
+      REDIS_URL: redis://redis:6379
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  db_data:
+  redis_data:
