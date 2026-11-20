@@ -1,7 +1,5 @@
 # Katalog Fitur Kovalen HMS
 
-> Salinan dari dokumen Claude Docs: https://claude.ai/artifact/H3iZtDT4cym1kmpjhfKRWv (tab "Katalog Fitur").
-
 Daftar lengkap fitur per modul, dengan kode untuk dipakai sebagai backlog. Kolom Fase merujuk ke roadmap di [01-rencana-proyek.md](01-rencana-proyek.md) (0 Fondasi, 1 PMS inti, 2 Back office, 3 Distribusi dan outlet, 4 Lanjutan).
 
 ## 1. Reservasi

@@ -40,3 +40,6 @@ backups/
 
 # Prisma Client hasil generate
 hms_api/src/generated/
+
+# File unduhan sementara
+outputs/

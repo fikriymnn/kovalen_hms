@@ -2,8 +2,6 @@
 
 20 Nov 2026 · Fikri
 
-> Salinan dari dokumen Claude Docs: https://claude.ai/artifact/H3iZtDT4cym1kmpjhfKRWv (tab "Tab 1"). Diagram peta modul dan roadmap ditulis ulang sebagai teks.
-
 Kovalen HMS adalah sistem manajemen hotel terintegrasi dari reservasi sampai laporan keuangan, dijual sebagai lisensi on-premise per hotel oleh Kovalen Teknologi dan tetap berjalan saat internet putus. Setiap transaksi operasional (kamar, F&B, laundry, MICE) otomatis menjadi jurnal akuntansi, sehingga back office tidak perlu input ulang.
 
 ## Ringkasan dan prinsip
