@@ -67,6 +67,34 @@ Aturan keamanan:
 
 Uji di Scalar: panggil `POST /auth/login`, salin `accessToken`, isi di bagian **Authentication → Bearer**.
 
+### Hotel aktif dan izin
+
+Endpoint per hotel wajib header `X-Property-Id` berisi `user.properties[].id` dari respons login. Server memastikan user punya role aktif di hotel itu, lalu mengecek izinnya:
+
+```ts
+router.patch('/:id', requireAuth(tokens), requireProperty(access), requirePermission('room', 'update'), controller.update);
+```
+
+- Role per hotel (`UserPropertyRole`) menimpa role tingkat organisasi (`UserOrgRole`)
+- Izin dibaca dari database setiap request, jadi perubahan role langsung berlaku tanpa login ulang
+- `user.properties[].permissions` di respons login dan `/auth/me` berisi daftar izin per hotel (`"room:update"`) untuk menyembunyikan menu di aplikasi
+
+| Endpoint | Izin | Fungsi |
+| --- | --- | --- |
+| `GET /api/v1/roles/catalog` | `role:read` | Katalog fitur, aksi dan aksi approval untuk layar matriks izin |
+| `GET /api/v1/roles` | `role:read` | Daftar role organisasi |
+| `GET /api/v1/roles/{id}` | `role:read` | Detail: izin dan batas approval |
+| `POST /api/v1/roles` | `role:create` | Buat role |
+| `PATCH /api/v1/roles/{id}` | `role:update` | Ubah role (wajib `version`) |
+| `DELETE /api/v1/roles/{id}` | `role:delete` | Hapus role buatan sendiri yang tidak dipakai |
+
+Aturan role:
+
+- Hanya role dengan level **lebih besar** (lebih rendah jabatannya) dari level Anda yang bisa dibuat, diubah, atau dihapus
+- Izin yang diberikan harus Anda miliki sendiri (anti eskalasi)
+- Role Owner tidak bisa diubah siapa pun; role bawaan tidak bisa dihapus, cukup dinonaktifkan
+- Batas approval per role (misal `folio.void` maksimal Rp 500.000) disimpan sekarang, dipakai modul folio di Fase 1
+
 ### Pengaman database
 
 Migrasi `db_guards` memasang aturan yang berlaku walaupun ada bug di kode atau query manual:

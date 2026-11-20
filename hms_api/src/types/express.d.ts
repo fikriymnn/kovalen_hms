@@ -1,3 +1,4 @@
+import type { PropertyContext } from '../core/auth/access.js';
 import type { AccessClaims } from '../core/auth/tokens.js';
 
 declare global {
@@ -5,6 +6,8 @@ declare global {
     interface Request {
       /** Diisi middleware requireAuth */
       auth?: AccessClaims;
+      /** Diisi middleware requireProperty (header X-Property-Id) */
+      property?: PropertyContext;
     }
   }
 }

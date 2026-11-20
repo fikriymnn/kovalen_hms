@@ -25,6 +25,17 @@ const id: Catalog = {
   CURRENT_PASSWORD_WRONG: 'Password saat ini salah',
   PASSWORD_POLICY: 'Password baru tidak memenuhi ketentuan',
   DEVICE_INACTIVE: 'Perangkat ini dinonaktifkan. Hubungi administrator',
+  PROPERTY_REQUIRED: 'Header X-Property-Id wajib diisi dengan ID hotel yang valid',
+  PROPERTY_ACCESS_DENIED: 'Anda tidak punya akses ke hotel ini',
+  FORBIDDEN: 'Anda tidak punya izin untuk melakukan aksi ini',
+  VERSION_CONFLICT: 'Data sudah diubah oleh pengguna lain. Muat ulang lalu coba lagi',
+  ROLE_NOT_FOUND: 'Role tidak ditemukan',
+  ROLE_CODE_TAKEN: 'Kode role sudah dipakai',
+  ROLE_LEVEL_FORBIDDEN: 'Anda hanya bisa mengelola role dengan level di bawah level Anda ({level})',
+  ROLE_PROTECTED: 'Role Owner tidak bisa diubah atau dihapus',
+  ROLE_SYSTEM_UNDELETABLE: 'Role bawaan sistem tidak bisa dihapus; nonaktifkan saja',
+  ROLE_IN_USE: 'Role masih dipakai {count} user. Pindahkan user ke role lain atau nonaktifkan role',
+  PERMISSION_ESCALATION: 'Anda tidak bisa memberikan izin yang tidak Anda miliki',
 };
 
 const en: Catalog = {
@@ -44,6 +55,17 @@ const en: Catalog = {
   CURRENT_PASSWORD_WRONG: 'Current password is incorrect',
   PASSWORD_POLICY: 'The new password does not meet the requirements',
   DEVICE_INACTIVE: 'This device has been deactivated. Contact your administrator',
+  PROPERTY_REQUIRED: 'The X-Property-Id header must contain a valid hotel ID',
+  PROPERTY_ACCESS_DENIED: 'You do not have access to this hotel',
+  FORBIDDEN: 'You do not have permission to perform this action',
+  VERSION_CONFLICT: 'This data was changed by another user. Reload and try again',
+  ROLE_NOT_FOUND: 'Role not found',
+  ROLE_CODE_TAKEN: 'Role code is already in use',
+  ROLE_LEVEL_FORBIDDEN: 'You can only manage roles below your own level ({level})',
+  ROLE_PROTECTED: 'The Owner role cannot be changed or deleted',
+  ROLE_SYSTEM_UNDELETABLE: 'Built-in system roles cannot be deleted; deactivate them instead',
+  ROLE_IN_USE: 'Role is still assigned to {count} users. Move them to another role or deactivate the role',
+  PERMISSION_ESCALATION: 'You cannot grant permissions you do not have',
 };
 
 const catalogs: Record<Language, Catalog> = { id, en };

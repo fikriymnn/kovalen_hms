@@ -36,6 +36,7 @@ export const accessiblePropertySchema = z
     code: z.string().meta({ example: 'HDK01' }),
     name: z.string().meta({ example: 'Hotel Demo Kovalen Bandung' }),
     role: z.object({ code: z.string().meta({ example: 'OWNER' }), name: i18nText }),
+    permissions: z.array(z.string()).meta({ description: 'Izin di hotel ini, format "fitur:aksi"', example: ['room:read', 'room:update'] }),
   })
   .meta({ id: 'AccessibleProperty' });
 

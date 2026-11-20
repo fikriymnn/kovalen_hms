@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { AccessService } from './core/auth/access.js';
 import type { TokenService } from './core/auth/tokens.js';
 import type { Env } from './core/config/env.js';
 import type { Dependencies } from './core/infra/dependencies.js';
@@ -9,6 +10,10 @@ import { AuthService } from './modules/auth/auth.service.js';
 import { HealthController } from './modules/health/health.controller.js';
 import { healthRoutes } from './modules/health/health.routes.js';
 import { HealthService } from './modules/health/health.service.js';
+import { RolesController } from './modules/roles/roles.controller.js';
+import { RolesRepository } from './modules/roles/roles.repository.js';
+import { rolesRoutes } from './modules/roles/roles.routes.js';
+import { RolesService } from './modules/roles/roles.service.js';
 import { APP_VERSION } from './version.js';
 
 export type RouteEnv = Pick<Env, 'LOGIN_MAX_ATTEMPTS' | 'LOGIN_LOCK_MINUTES' | 'LOGIN_RATE_LIMIT_PER_MINUTE'>;
@@ -24,6 +29,10 @@ export function apiRoutes(deps: Pick<Dependencies, 'probes' | 'prisma'>, tokens:
     lockMinutes: env.LOGIN_LOCK_MINUTES,
   });
   router.use('/auth', authRoutes(new AuthController(authService), tokens, env.LOGIN_RATE_LIMIT_PER_MINUTE));
+
+  const access = new AccessService(deps.prisma);
+  const rolesService = new RolesService(deps.prisma, new RolesRepository(deps.prisma));
+  router.use('/roles', rolesRoutes(new RolesController(rolesService), tokens, access));
 
   return router;
 }
