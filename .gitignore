@@ -1,0 +1,39 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Secrets — jangan pernah di-commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+license_private*
+
+# Node (hms_api, hms_agent, hms_cloud, hms_booking)
+node_modules/
+dist/
+build/
+coverage/
+.next/
+*.log
+npm-debug.log*
+
+# Flutter (hms_app)
+hms_app/.dart_tool/
+hms_app/.flutter-plugins
+hms_app/.flutter-plugins-dependencies
+hms_app/build/
+hms_app/android/.gradle/
+hms_app/android/local.properties
+hms_app/android/key.properties
+hms_app/**/*.jks
+hms_app/windows/flutter/ephemeral/
+
+# Docker / data lokal
+docker/data/
+*.sqlite
+backups/
