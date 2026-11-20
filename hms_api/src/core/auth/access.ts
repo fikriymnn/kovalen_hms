@@ -6,6 +6,8 @@ export interface PropertyContext {
   propertyId: string;
   organizationId: string;
   role: { id: string; code: string; level: number };
+  /** Asal role: tingkat organisasi (berlaku di semua hotel) atau khusus hotel ini */
+  roleSource: 'organization' | 'property';
   /** Set "feature:action" */
   permissions: Set<string>;
 }
@@ -26,11 +28,12 @@ export class AccessService {
   constructor(private readonly db: Db) {}
 
   async resolve(userId: string, organizationId: string, propertyId: string): Promise<PropertyContext | null> {
-    const property = await this.db.property.findFirst({
-      where: { id: propertyId, organizationId, isActive: true },
-      select: { id: true },
-    });
-    if (!property) return null;
+    const [property, user] = await Promise.all([
+      this.db.property.findFirst({ where: { id: propertyId, organizationId, isActive: true }, select: { id: true } }),
+      // User yang dinonaktifkan langsung kehilangan akses, walau access token-nya belum kedaluwarsa
+      this.db.user.findFirst({ where: { id: userId, organizationId, isActive: true }, select: { id: true } }),
+    ]);
+    if (!property || !user) return null;
 
     const include = { role: { include: { permissions: { select: { feature: true, action: true } } } } } as const;
     const [propertyRole, orgRole] = await Promise.all([
@@ -40,11 +43,13 @@ export class AccessService {
 
     const role: RoleWithPermissions | undefined = [propertyRole?.role, orgRole?.role].find((r) => r?.isActive);
     if (!role) return null;
+    const roleSource = propertyRole?.role.isActive ? 'property' : 'organization';
 
     return {
       propertyId,
       organizationId,
       role: { id: role.id, code: role.code, level: role.level },
+      roleSource,
       permissions: new Set(role.permissions.map((p) => permissionKey(p.feature, p.action))),
     };
   }

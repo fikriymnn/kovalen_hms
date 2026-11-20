@@ -95,6 +95,53 @@ Aturan role:
 - Role Owner tidak bisa diubah siapa pun; role bawaan tidak bisa dihapus, cukup dinonaktifkan
 - Batas approval per role (misal `folio.void` maksimal Rp 500.000) disimpan sekarang, dipakai modul folio di Fase 1
 
+### User
+
+| Endpoint | Izin | Fungsi |
+| --- | --- | --- |
+| `GET /api/v1/users` | `user:read` | User yang punya akses ke hotel aktif |
+| `GET /api/v1/users/{id}` | `user:read` | Detail + semua akses |
+| `POST /api/v1/users` | `user:create` | Buat user + akses awal; password sementara dikembalikan sekali |
+| `PATCH /api/v1/users/{id}` | `user:update` | Ubah data / nonaktifkan (wajib `version`) |
+| `PUT /api/v1/users/{id}/property-role` | `user:update` | Set/cabut role di hotel aktif |
+| `PUT /api/v1/users/{id}/organization-role` | `user:update` | Set/cabut role tingkat organisasi |
+| `POST /api/v1/users/{id}/reset-password` | `user:update` | Password sementara baru, kunci dibuka, sesi dicabut |
+
+Aturan user:
+
+- Hanya user yang **semua** rolenya berlevel di bawah Anda yang bisa dikelola; tidak bisa mengelola akun sendiri
+- Role yang diberikan harus berlevel di bawah Anda dan semua izinnya Anda miliki
+- Role tingkat organisasi hanya bisa diberikan oleh pemegang role tingkat organisasi
+- Manajer dengan role khusus satu hotel hanya melihat user hotel itu
+- User baru dan user yang direset wajib ganti password saat login
+- User yang dinonaktifkan langsung kehilangan akses: sesi dicabut dan access token lama ditolak
+
+### Master data hotel
+
+Semua endpoint berlaku untuk hotel di header `X-Property-Id`.
+
+| Endpoint | Izin | Keterangan |
+|---|---|---|
+| `GET/PATCH /api/v1/property` | `property:read` / `property:update` | Profil hotel aktif (kode dan mata uang dasar tidak bisa diubah) |
+| `/api/v1/buildings` | `building:*` | Gedung |
+| `/api/v1/floors` | `floor:*` | Lantai; filter `?buildingId=` |
+| `/api/v1/room-types` | `room_type:*` | Tipe kamar; nama dua bahasa `{ id, en }` |
+| `/api/v1/rooms` | `room:*` | Kamar; filter `?roomTypeId= &floorId= &hkStatus=` |
+| `POST /api/v1/rooms/bulk` | `room:create` | Banyak kamar sekaligus, misal 101–120 (maks. 200) |
+| `/api/v1/departments` | `department:*` | Departemen USALI; filter `?category=` |
+| `/api/v1/cost-centers` | `cost_center:*` | Cost center; filter `?departmentId=` |
+
+Setiap resource punya `GET /` (daftar), `GET /{id}`, `POST /` dan `PATCH /{id}`. Aturannya sama untuk semua:
+
+- Tidak ada hapus. Nonaktifkan dengan `PATCH { version, isActive: false }`; data nonaktif muncul di daftar dengan `?includeInactive=true`
+- Tidak bisa menonaktifkan data yang masih dipakai data aktif lain (409 `IN_USE`), misal tipe kamar yang masih punya kamar aktif
+- Rujukan (`buildingId`, `roomTypeId`, ...) harus milik hotel aktif dan masih aktif (400 `INVALID_REFERENCE`)
+- Kode/nomor kamar yang sudah dipakai ditolak 409 `DUPLICATE_VALUE`
+- Setiap tambah/ubah tercatat di audit log beserta nilai sebelum dan sesudah
+- Status housekeeping kamar tidak diubah di sini, tapi lewat modul housekeeping nanti
+
+Menambah master data baru cukup satu definisi `CrudResource` di `src/modules/master-data/resources.ts` (lihat `src/core/crud/crud.ts`).
+
 ### Pengaman database
 
 Migrasi `db_guards` memasang aturan yang berlaku walaupun ada bug di kode atau query manual:
@@ -154,7 +201,7 @@ src/
 ├── app.ts            # createApp(): middleware, route, error handler
 ├── server.ts         # HTTP server + graceful shutdown
 ├── routes.ts         # mount modul di /api/v1
-├── core/             # config, errors, infra, logger, openapi
+├── core/             # config, errors, infra, logger, openapi, auth, crud
 └── modules/<fitur>/  # <fitur>.routes / controller / service / repository / schema
 ```
 

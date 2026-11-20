@@ -1,11 +1,13 @@
 import { createDocument, type ZodOpenApiPathsObject } from 'zod-openapi';
 import { authPaths } from '../../modules/auth/auth.openapi.js';
+import { masterDataPaths } from '../../modules/master-data/master-data.routes.js';
 import { healthPaths } from '../../modules/health/health.openapi.js';
 import { rolesPaths } from '../../modules/roles/roles.openapi.js';
+import { usersPaths } from '../../modules/users/users.openapi.js';
 import { APP_VERSION } from '../../version.js';
 
 /** Daftar path per modul. Modul baru menambahkan path-nya di sini. */
-const modulePaths: ZodOpenApiPathsObject[] = [healthPaths, authPaths, rolesPaths];
+const modulePaths: ZodOpenApiPathsObject[] = [healthPaths, authPaths, rolesPaths, usersPaths, masterDataPaths];
 
 export function buildOpenApiDocument() {
   return createDocument({
@@ -24,6 +26,8 @@ export function buildOpenApiDocument() {
       { name: 'Health', description: 'Status server dan dependency' },
       { name: 'Auth', description: 'Login, token, ganti password' },
       { name: 'Roles', description: 'Role, izin per fitur, batas approval' },
+      { name: 'Users', description: 'User, akses per hotel/organisasi, reset password' },
+      { name: 'Master Data', description: 'Profil hotel, gedung, lantai, tipe kamar, kamar, departemen, cost center' },
     ],
     components: {
       securitySchemes: {

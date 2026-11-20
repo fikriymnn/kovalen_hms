@@ -36,6 +36,16 @@ const id: Catalog = {
   ROLE_SYSTEM_UNDELETABLE: 'Role bawaan sistem tidak bisa dihapus; nonaktifkan saja',
   ROLE_IN_USE: 'Role masih dipakai {count} user. Pindahkan user ke role lain atau nonaktifkan role',
   PERMISSION_ESCALATION: 'Anda tidak bisa memberikan izin yang tidak Anda miliki',
+  USER_NOT_FOUND: 'User tidak ditemukan',
+  USERNAME_TAKEN: 'Username sudah dipakai',
+  USER_LEVEL_FORBIDDEN: 'Anda hanya bisa mengelola user dengan jabatan di bawah Anda',
+  USER_SELF_FORBIDDEN: 'Anda tidak bisa melakukan aksi ini pada akun sendiri',
+  ORG_ROLE_FORBIDDEN: 'Hanya user dengan role tingkat organisasi yang bisa memberi role tingkat organisasi',
+  ROLE_INACTIVE: 'Role tidak aktif',
+  INVALID_REFERENCE: 'Data rujukan tidak ditemukan di hotel ini',
+  DUPLICATE_VALUE: 'Data dengan nilai yang sama sudah ada',
+  BULK_LIMIT: 'Maksimal {max} data sekali proses',
+  IN_USE: 'Tidak bisa dinonaktifkan karena masih dipakai data aktif lain',
 };
 
 const en: Catalog = {
@@ -66,6 +76,16 @@ const en: Catalog = {
   ROLE_SYSTEM_UNDELETABLE: 'Built-in system roles cannot be deleted; deactivate them instead',
   ROLE_IN_USE: 'Role is still assigned to {count} users. Move them to another role or deactivate the role',
   PERMISSION_ESCALATION: 'You cannot grant permissions you do not have',
+  USER_NOT_FOUND: 'User not found',
+  USERNAME_TAKEN: 'Username is already taken',
+  USER_LEVEL_FORBIDDEN: 'You can only manage users below your own level',
+  USER_SELF_FORBIDDEN: 'You cannot perform this action on your own account',
+  ORG_ROLE_FORBIDDEN: 'Only users with an organization-level role can grant organization-level roles',
+  ROLE_INACTIVE: 'Role is inactive',
+  INVALID_REFERENCE: 'Referenced data was not found in this property',
+  DUPLICATE_VALUE: 'A record with the same value already exists',
+  BULK_LIMIT: 'At most {max} records per request',
+  IN_USE: 'Cannot deactivate: still used by other active records',
 };
 
 const catalogs: Record<Language, Catalog> = { id, en };

@@ -7,6 +7,7 @@ import { AuthController } from './modules/auth/auth.controller.js';
 import { AuthRepository } from './modules/auth/auth.repository.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
 import { AuthService } from './modules/auth/auth.service.js';
+import { mountMasterData } from './modules/master-data/master-data.routes.js';
 import { HealthController } from './modules/health/health.controller.js';
 import { healthRoutes } from './modules/health/health.routes.js';
 import { HealthService } from './modules/health/health.service.js';
@@ -14,6 +15,10 @@ import { RolesController } from './modules/roles/roles.controller.js';
 import { RolesRepository } from './modules/roles/roles.repository.js';
 import { rolesRoutes } from './modules/roles/roles.routes.js';
 import { RolesService } from './modules/roles/roles.service.js';
+import { UsersController } from './modules/users/users.controller.js';
+import { UsersRepository } from './modules/users/users.repository.js';
+import { usersRoutes } from './modules/users/users.routes.js';
+import { UsersService } from './modules/users/users.service.js';
 import { APP_VERSION } from './version.js';
 
 export type RouteEnv = Pick<Env, 'LOGIN_MAX_ATTEMPTS' | 'LOGIN_LOCK_MINUTES' | 'LOGIN_RATE_LIMIT_PER_MINUTE'>;
@@ -33,6 +38,11 @@ export function apiRoutes(deps: Pick<Dependencies, 'probes' | 'prisma'>, tokens:
   const access = new AccessService(deps.prisma);
   const rolesService = new RolesService(deps.prisma, new RolesRepository(deps.prisma));
   router.use('/roles', rolesRoutes(new RolesController(rolesService), tokens, access));
+
+  const usersService = new UsersService(deps.prisma, new UsersRepository(deps.prisma));
+  router.use('/users', usersRoutes(new UsersController(usersService), tokens, access));
+
+  mountMasterData(router, deps.prisma, tokens, access);
 
   return router;
 }

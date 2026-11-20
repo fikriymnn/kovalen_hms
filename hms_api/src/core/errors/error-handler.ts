@@ -34,6 +34,12 @@ export function errorHandler(logger: Logger): ErrorRequestHandler {
       return;
     }
 
+    // pelanggaran unique constraint dari Prisma (P2002)
+    if (isUniqueViolation(err)) {
+      res.status(409).json({ error: { code: 'DUPLICATE_VALUE', message: translate('DUPLICATE_VALUE', language) } });
+      return;
+    }
+
     // body JSON rusak dari express.json()
     if (typeof err === 'object' && err !== null && (err as { type?: string }).type === 'entity.parse.failed') {
       res.status(400).json({ error: { code: 'VALIDATION_FAILED', message: translate('VALIDATION_FAILED', language) } });
@@ -43,4 +49,8 @@ export function errorHandler(logger: Logger): ErrorRequestHandler {
     logger.error({ err }, 'Unhandled error');
     res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: translate('INTERNAL_ERROR', language) } });
   };
+}
+
+function isUniqueViolation(err: unknown): boolean {
+  return typeof err === 'object' && err !== null && (err as { code?: unknown }).code === 'P2002' && 'clientVersion' in err;
 }
