@@ -12,6 +12,9 @@ import { businessDateRoutes, numberingRoutes, settingsRoutes } from './modules/s
 import { mountAccounting } from './modules/accounting/accounting.routes.js';
 import { taxTypeRoutes } from './modules/tax/tax-types.js';
 import { transactionCodeRoutes } from './modules/tax/transaction-codes.js';
+import { licenseGuard, roomLimitGuard } from './core/license/license.middleware.js';
+import { LicenseService } from './core/license/license.service.js';
+import { licenseRoutes } from './modules/license/license.routes.js';
 import { HealthController } from './modules/health/health.controller.js';
 import { healthRoutes } from './modules/health/health.routes.js';
 import { HealthService } from './modules/health/health.service.js';
@@ -25,10 +28,25 @@ import { usersRoutes } from './modules/users/users.routes.js';
 import { UsersService } from './modules/users/users.service.js';
 import { APP_VERSION } from './version.js';
 
-export type RouteEnv = Pick<Env, 'LOGIN_MAX_ATTEMPTS' | 'LOGIN_LOCK_MINUTES' | 'LOGIN_RATE_LIMIT_PER_MINUTE'>;
+export type RouteEnv = Pick<
+  Env,
+  'LOGIN_MAX_ATTEMPTS' | 'LOGIN_LOCK_MINUTES' | 'LOGIN_RATE_LIMIT_PER_MINUTE' | 'LICENSE_PUBLIC_KEY' | 'LICENSE_ENFORCED'
+>;
 
-export function apiRoutes(deps: Pick<Dependencies, 'probes' | 'prisma'>, tokens: TokenService, env: RouteEnv): Router {
+export interface RouteOptions {
+  /** Jam untuk lisensi; bisa diganti di test */
+  clock?: () => Date;
+}
+
+export function apiRoutes(deps: Pick<Dependencies, 'probes' | 'prisma'>, tokens: TokenService, env: RouteEnv, options: RouteOptions = {}): Router {
   const router = Router();
+
+  // Lisensi ditegakkan sebelum semua route lain
+  const license = new LicenseService(deps.prisma, env.LICENSE_PUBLIC_KEY, options.clock);
+  if (env.LICENSE_ENFORCED) {
+    router.use(licenseGuard(license));
+    router.use(roomLimitGuard(license, deps.prisma));
+  }
 
   const health = new HealthController(new HealthService(deps.probes, APP_VERSION));
   router.use('/health', healthRoutes(health));
@@ -40,6 +58,7 @@ export function apiRoutes(deps: Pick<Dependencies, 'probes' | 'prisma'>, tokens:
   router.use('/auth', authRoutes(new AuthController(authService), tokens, env.LOGIN_RATE_LIMIT_PER_MINUTE));
 
   const access = new AccessService(deps.prisma);
+  router.use('/license', licenseRoutes(deps.prisma, license, tokens, access));
   const rolesService = new RolesService(deps.prisma, new RolesRepository(deps.prisma));
   router.use('/roles', rolesRoutes(new RolesController(rolesService), tokens, access));
 

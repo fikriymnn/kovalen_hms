@@ -8,7 +8,7 @@ import { errorHandler, notFoundHandler } from './core/errors/error-handler.js';
 import { docsRoutes } from './core/openapi/docs.routes.js';
 import type { Dependencies } from './core/infra/dependencies.js';
 import { TokenService } from './core/auth/tokens.js';
-import { apiRoutes, type RouteEnv } from './routes.js';
+import { apiRoutes, type RouteEnv, type RouteOptions } from './routes.js';
 
 export type AppEnv = Pick<
   Env,
@@ -20,9 +20,10 @@ export interface AppOptions {
   env: AppEnv;
   logger: Logger;
   deps: Pick<Dependencies, 'probes' | 'prisma'>;
+  routes?: RouteOptions;
 }
 
-export function createApp({ env, logger, deps }: AppOptions): Express {
+export function createApp({ env, logger, deps, routes }: AppOptions): Express {
   const app = express();
 
   app.disable('x-powered-by');
@@ -37,7 +38,7 @@ export function createApp({ env, logger, deps }: AppOptions): Express {
   app.use(pinoHttp({ logger, autoLogging: { ignore: (req) => req.url?.startsWith('/api/v1/health') ?? false } }));
 
   const tokens = new TokenService(env.JWT_SECRET, env.JWT_ACCESS_TTL_SECONDS, env.REFRESH_TOKEN_TTL_DAYS);
-  app.use('/api/v1', apiRoutes(deps, tokens, env));
+  app.use('/api/v1', apiRoutes(deps, tokens, env, routes));
 
   app.use(notFoundHandler);
   app.use(errorHandler(logger));

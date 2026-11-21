@@ -1,7 +1,7 @@
 {
   "name": "hms_api",
   "version": "0.1.0",
-  "description": "Kovalen HMS — API server lokal hotel",
+  "description": "Kovalen HMS \u2014 API server lokal hotel",
   "scripts": {
     "dev": "tsx watch --env-file=.env src/server.ts",
     "build": "tsc -p tsconfig.build.json",
@@ -18,7 +18,9 @@
     "db:reset": "prisma migrate reset && prisma generate",
     "db:studio": "prisma studio",
     "dev:docker": "prisma generate && nodemon --legacy-watch --watch src --watch prisma/seed --ext ts,json --signal SIGTERM --exec \"tsx src/server.ts\"",
-    "user:reset-password": "tsx src/scripts/reset-password.ts"
+    "user:reset-password": "tsx src/scripts/reset-password.ts",
+    "license:issue": "tsx src/scripts/license-issue.ts",
+    "license:keygen": "tsx src/scripts/license-keygen.ts"
   },
   "license": "UNLICENSED",
   "dependencies": {

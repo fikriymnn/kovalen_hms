@@ -756,6 +756,9 @@ model SyncOutbox {
 model LicenseState {
   id          Int       @id @default(1)
   licenseRaw  String?   @map("license_raw")
+  installedAt DateTime? @map("installed_at") @db.Timestamptz(3)
+  installedBy String?   @map("installed_by") @db.Uuid
+  /// Waktu terbesar yang pernah terlihat; untuk mendeteksi jam server dimundurkan
   lastSeenAt  DateTime? @map("last_seen_at") @db.Timestamptz(3)
   lastCheckAt DateTime? @map("last_check_at") @db.Timestamptz(3)
   updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)

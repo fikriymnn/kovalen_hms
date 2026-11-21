@@ -13,6 +13,8 @@ import { hash } from '@node-rs/argon2';
 import { newId } from '../../src/core/db/id.js';
 import { createPrismaClient } from '../../src/core/db/prisma.js';
 import type { Prisma } from '../../src/generated/prisma/client.js';
+import { DEV_LICENSE_PRIVATE_KEY, DEV_LICENSE_PUBLIC_KEY, LICENSE_MODULES, privateKeyFrom, signLicense } from '../../src/core/license/license-format.js';
+import { addDays } from '../../src/core/time/date.js';
 import {
   ACCOUNTS,
   DEPARTMENTS,
@@ -28,6 +30,29 @@ import {
 } from './data.js';
 
 type Tx = Prisma.TransactionClient;
+
+function devLicense(): string {
+  const validFrom = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
+  return signLicense(
+    {
+      v: 1,
+      id: 'DEV-SEED',
+      customer: 'Kovalen Demo Group',
+      organizationCode: ORG_CODE,
+      properties: [
+        { code: 'HDK01', maxRooms: 60 },
+        { code: 'HDK02', maxRooms: 20 },
+      ],
+      model: 'SUBSCRIPTION',
+      modules: [...LICENSE_MODULES],
+      issuedAt: new Date().toISOString(),
+      validFrom,
+      expiresAt: addDays(validFrom, 364),
+      graceDays: 14,
+    },
+    privateKeyFrom(DEV_LICENSE_PUBLIC_KEY, DEV_LICENSE_PRIVATE_KEY),
+  );
+}
 
 const ORG_CODE = 'KDG';
 const TAX_EFFECTIVE_FROM = new Date('2026-01-01T00:00:00Z');
@@ -262,6 +287,13 @@ async function main(): Promise<void> {
           },
         });
 
+        // Lisensi demo (key DEV, hanya berlaku di server development): subscription 1 tahun
+        await tx.licenseState.upsert({
+          where: { id: 1 },
+          create: { id: 1, licenseRaw: devLicense(), installedAt: new Date(), lastSeenAt: new Date() },
+          update: { licenseRaw: devLicense(), installedAt: new Date(), lastSeenAt: new Date() },
+        });
+
         await tx.auditLog.create({
           data: { id: newId(), category: 'SYSTEM', action: 'seed.demo', after: { organization: ORG_CODE, properties: ['HDK01', 'HDK02'] } },
         });
@@ -277,6 +309,7 @@ async function main(): Promise<void> {
     console.log(`  Kamar    : ${rooms}`);
     console.log(`  Akun COA : ${accounts}`);
     console.log(`  Role     : ${roles}`);
+    console.log('  Lisensi  : demo subscription 1 tahun (key dev; npm run license:issue untuk skenario lain)');
     console.log('  Login    : username "owner"');
     if (!process.env.SEED_OWNER_PASSWORD) {
       console.log(`  Password : ${ownerPassword}   ← catat sekarang; wajib diganti saat login pertama`);

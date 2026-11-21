@@ -216,6 +216,32 @@ Di kode: `postTransaction(tx, { propertyId, code: 'RM', amount, date, descriptio
 
 COA seed bertingkat: akun header (tidak bisa diposting) `1` Aset → `11` Kas & Setara Kas → `1100` Kas Front Office, dan seterusnya.
 
+### Lisensi
+
+| Endpoint | Izin | Keterangan |
+|---|---|---|
+| `GET /api/v1/license/status` | tanpa login | Status ringkas untuk banner di layar login |
+| `GET /api/v1/license` | `license:read` (role organisasi) | Detail: masa berlaku, hotel & batas kamar, modul, peringatan |
+| `POST /api/v1/license` | `license:update` (role organisasi) | Pasang/perbarui lisensi `{ license: "KHMS1...." }` |
+
+- File lisensi `KHMS1.<payload>.<tanda tangan>` ditandatangani Ed25519 oleh Kovalen Cloud Hub. Server hotel hanya memegang public key: verifikasi offline, tidak bisa dipalsukan atau diedit
+- Subscription: peringatan 30 hari sebelum berakhir, masa tenggang 14 hari, lalu **read-only**. Perpetual: setelah masa maintenance tetap jalan penuh (update dan support berhenti)
+- Read-only: semua `GET` (data, laporan, export) tetap jalan; perubahan data ditolak `403 LICENSE_READ_ONLY`. Login, ganti password dan pasang lisensi tetap bisa
+- Hotel yang tidak tercakup lisensi read-only; kamar aktif tidak boleh melebihi batas (`403 LICENSE_ROOM_LIMIT`)
+- Jam server dimundurkan lebih dari 12 jam dari waktu terakhir yang tercatat → read-only sampai jam dibetulkan. Memasang lisensi baru dari Kovalen memulihkan deteksi ini
+- Semua respons `/api/v1` membawa header `X-License-Status` dan `X-License-Mode`
+
+Pengembangan:
+
+```bash
+npm run license:issue -- --org KDG --property HDK01:60 --property HDK02:20 --install            # lisensi demo
+npm run license:issue -- --org KDG --property HDK01:60 --from 2025-01-01 --days 30 --install   # uji kedaluwarsa
+npm run license:issue -- --org KDG --property HDK01:60 --model PERPETUAL --install              # perpetual
+npm run license:keygen                                                                          # key production (Cloud Hub)
+```
+
+Seed sudah memasang lisensi demo 1 tahun. Key dev tertanam di kode dan ditolak di production, jadi lisensi dev tidak pernah berlaku di hotel.
+
 ### Pengaman database
 
 Migrasi `db_guards` memasang aturan yang berlaku walaupun ada bug di kode atau query manual:
@@ -248,6 +274,7 @@ Cek:
 | `npm run db:deploy` | Jalankan migrasi (produksi) |
 | `npm run db:seed` | Isi data hotel demo (dilewati jika sudah ada) |
 | `npm run db:reset` | Hapus semua data dan jalankan ulang migrasi; lanjutkan dengan `npm run db:seed` (hanya development) |
+| `npm run license:issue` | Terbitkan lisensi dev (lihat bagian Lisensi) |
 | `npm run db:studio` | Prisma Studio: lihat/edit data di browser |
 | `npm run user:reset-password -- <username> [password]` | Reset password user dari server (lupa password / akun terkunci) |
 | `npm run openapi:export` | Tulis spesifikasi ke `packages/api_contract/openapi.json` |

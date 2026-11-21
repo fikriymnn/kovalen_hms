@@ -5,13 +5,14 @@ import { settingsPaths } from '../../modules/settings/settings.openapi.js';
 import { accountingPaths } from '../../modules/accounting/accounting.openapi.js';
 import { taxTypePaths } from '../../modules/tax/tax-types.js';
 import { transactionCodePaths } from '../../modules/tax/transaction-codes.js';
+import { licensePaths } from '../../modules/license/license.routes.js';
 import { healthPaths } from '../../modules/health/health.openapi.js';
 import { rolesPaths } from '../../modules/roles/roles.openapi.js';
 import { usersPaths } from '../../modules/users/users.openapi.js';
 import { APP_VERSION } from '../../version.js';
 
 /** Daftar path per modul. Modul baru menambahkan path-nya di sini. */
-const modulePaths: ZodOpenApiPathsObject[] = [healthPaths, authPaths, rolesPaths, usersPaths, masterDataPaths, settingsPaths, accountingPaths, taxTypePaths, transactionCodePaths];
+const modulePaths: ZodOpenApiPathsObject[] = [healthPaths, authPaths, rolesPaths, usersPaths, masterDataPaths, settingsPaths, accountingPaths, taxTypePaths, transactionCodePaths, licensePaths];
 
 export function buildOpenApiDocument() {
   return createDocument({
@@ -35,6 +36,7 @@ export function buildOpenApiDocument() {
       { name: 'Settings', description: 'Setting per hotel dan business date' },
       { name: 'Numbering', description: 'Format penomoran dokumen per hotel' },
       { name: 'Accounting', description: 'Chart of accounts, periode fiskal, jurnal, trial balance' },
+      { name: 'License', description: 'Status dan pemasangan lisensi' },
       { name: 'Tax & Posting', description: 'Tipe dan tarif pajak, transaction code, posting rule, simulasi posting' },
     ],
     components: {

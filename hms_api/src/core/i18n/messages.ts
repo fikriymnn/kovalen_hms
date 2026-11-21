@@ -79,6 +79,11 @@ const id: Catalog = {
   POSTING_RULE_ACCOUNT_INVALID: 'Akun di posting rule tidak aktif atau tidak bisa diposting',
   POSTING_RULE_COMPONENT_INVALID: 'Komponen posting rule tidak valid',
   POSTING_RULE_SAME_ACCOUNT: 'Akun debit dan kredit tidak boleh sama',
+  LICENSE_READ_ONLY: 'Sistem dalam mode baca saja karena lisensi tidak aktif. Data tetap bisa dilihat; hubungi Kovalen untuk memperbarui lisensi',
+  LICENSE_ROOM_LIMIT: 'Jumlah kamar aktif melebihi lisensi (maksimal {max})',
+  LICENSE_INVALID: 'File lisensi tidak sah',
+  LICENSE_ORGANIZATION_MISMATCH: 'Lisensi ini bukan untuk organisasi di server ini',
+  LICENSE_OLDER: 'Lisensi ini lebih lama dari lisensi yang terpasang',
 };
 
 const en: Catalog = {
@@ -152,6 +157,11 @@ const en: Catalog = {
   POSTING_RULE_ACCOUNT_INVALID: 'An account in the posting rule is inactive or not postable',
   POSTING_RULE_COMPONENT_INVALID: 'Invalid posting rule component',
   POSTING_RULE_SAME_ACCOUNT: 'Debit and credit accounts must differ',
+  LICENSE_READ_ONLY: 'The system is read-only because the license is not active. Data can still be viewed; contact Kovalen to renew',
+  LICENSE_ROOM_LIMIT: 'Active rooms exceed the license (maximum {max})',
+  LICENSE_INVALID: 'Invalid license file',
+  LICENSE_ORGANIZATION_MISMATCH: 'This license is not for the organization on this server',
+  LICENSE_OLDER: 'This license is older than the installed license',
 };
 
 const catalogs: Record<Language, Catalog> = { id, en };
