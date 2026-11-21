@@ -67,6 +67,18 @@ const id: Catalog = {
   ACCOUNT_HAS_TRANSACTIONS: 'Akun sudah punya transaksi; tipe, saldo normal dan sifat postable tidak bisa diubah',
   ACCOUNT_HAS_CHILDREN: 'Akun masih punya sub-akun',
   ACCOUNT_HAS_BALANCE: 'Akun masih bersaldo; nolkan dulu sebelum dinonaktifkan',
+  TAX_RATE_MISSING: 'Tarif {tax} belum ada untuk tanggal {date}',
+  TAX_RATE_RETROACTIVE: 'Tarif pajak tidak boleh berlaku surut (sebelum {businessDate})',
+  TAX_RATE_OVERLAP: 'Tanggal mulai harus setelah tarif terakhir',
+  TAX_RATE_NOT_LATEST: 'Hanya tarif terakhir yang bisa dibatalkan',
+  TAX_RATE_ALREADY_EFFECTIVE: 'Tarif sudah berlaku dan tidak bisa dibatalkan; jadwalkan tarif baru',
+  TAX_NOT_ALLOWED: 'Transaction code grup {group} tidak boleh berpajak',
+  TRANSACTION_CODE_INVALID: 'Transaction code {code} tidak ada atau tidak aktif',
+  TRANSACTION_AMOUNT_ZERO: 'Nilai transaksi tidak boleh nol',
+  POSTING_RULE_MISSING: 'Posting rule {component} untuk {code} belum diatur',
+  POSTING_RULE_ACCOUNT_INVALID: 'Akun di posting rule tidak aktif atau tidak bisa diposting',
+  POSTING_RULE_COMPONENT_INVALID: 'Komponen posting rule tidak valid',
+  POSTING_RULE_SAME_ACCOUNT: 'Akun debit dan kredit tidak boleh sama',
 };
 
 const en: Catalog = {
@@ -128,6 +140,18 @@ const en: Catalog = {
   ACCOUNT_HAS_TRANSACTIONS: 'Account has transactions; type, normal balance and postable flag cannot change',
   ACCOUNT_HAS_CHILDREN: 'Account still has sub-accounts',
   ACCOUNT_HAS_BALANCE: 'Account still has a balance; clear it before deactivating',
+  TAX_RATE_MISSING: 'No {tax} rate for {date}',
+  TAX_RATE_RETROACTIVE: 'Tax rates cannot be retroactive (before {businessDate})',
+  TAX_RATE_OVERLAP: 'Start date must be after the latest rate',
+  TAX_RATE_NOT_LATEST: 'Only the latest rate can be cancelled',
+  TAX_RATE_ALREADY_EFFECTIVE: 'Rate is already effective and cannot be cancelled; schedule a new rate',
+  TAX_NOT_ALLOWED: 'Transaction codes in group {group} cannot carry taxes',
+  TRANSACTION_CODE_INVALID: 'Transaction code {code} does not exist or is inactive',
+  TRANSACTION_AMOUNT_ZERO: 'Transaction amount cannot be zero',
+  POSTING_RULE_MISSING: 'Posting rule {component} for {code} is not set',
+  POSTING_RULE_ACCOUNT_INVALID: 'An account in the posting rule is inactive or not postable',
+  POSTING_RULE_COMPONENT_INVALID: 'Invalid posting rule component',
+  POSTING_RULE_SAME_ACCOUNT: 'Debit and credit accounts must differ',
 };
 
 const catalogs: Record<Language, Catalog> = { id, en };

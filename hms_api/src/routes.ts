@@ -10,6 +10,8 @@ import { AuthService } from './modules/auth/auth.service.js';
 import { mountMasterData } from './modules/master-data/master-data.routes.js';
 import { businessDateRoutes, numberingRoutes, settingsRoutes } from './modules/settings/settings.routes.js';
 import { mountAccounting } from './modules/accounting/accounting.routes.js';
+import { taxTypeRoutes } from './modules/tax/tax-types.js';
+import { transactionCodeRoutes } from './modules/tax/transaction-codes.js';
 import { HealthController } from './modules/health/health.controller.js';
 import { healthRoutes } from './modules/health/health.routes.js';
 import { HealthService } from './modules/health/health.service.js';
@@ -51,6 +53,9 @@ export function apiRoutes(deps: Pick<Dependencies, 'probes' | 'prisma'>, tokens:
   router.use('/business-date', businessDateRoutes(deps.prisma, tokens, access));
 
   mountAccounting(router, deps.prisma, tokens, access);
+
+  router.use('/tax-types', taxTypeRoutes(deps.prisma, tokens, access));
+  router.use('/transaction-codes', transactionCodeRoutes(deps.prisma, tokens, access));
 
   return router;
 }

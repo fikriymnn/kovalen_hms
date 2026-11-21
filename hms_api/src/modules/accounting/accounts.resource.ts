@@ -118,6 +118,13 @@ export const accountResource: CrudResource<any, any, any> = {
 
     await assertNotInUse(data, current, [
       { label: 'account', count: () => db.account.count({ where: { propertyId, parentId: id, isActive: true } }) },
+      {
+        label: 'posting_rule',
+        count: () =>
+          db.postingRule.count({
+            where: { OR: [{ debitAccountId: id }, { creditAccountId: id }], transactionCode: { isActive: true } },
+          }),
+      },
     ]);
     if (data.isActive === false && current.isActive !== false) {
       const sum = await db.journalLine.aggregate({ where: { accountId: id }, _sum: { debit: true, credit: true } });

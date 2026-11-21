@@ -16,6 +16,8 @@ import type { Prisma } from '../../src/generated/prisma/client.js';
 import {
   ACCOUNTS,
   DEPARTMENTS,
+  HEADER_ACCOUNTS,
+  parentCodeOf,
   ROLES,
   ROOM_TYPES_HDK01,
   ROOM_TYPES_HDK02,
@@ -117,14 +119,18 @@ async function seedProperty(
     await tx.department.create({ data: { id, propertyId, code: d.code, name: d.name, category: d.category, sortOrder: index } });
   }
 
-  // Chart of accounts
+  // Chart of accounts: header dulu (induk sebelum anak), lalu akun detail
   const accountIds = new Map<string, string>();
-  await tx.account.createMany({
-    data: ACCOUNTS.map((acc) => {
-      const id = newId();
-      accountIds.set(acc.code, id);
-      return {
-        id,
+  const allAccounts = [
+    ...HEADER_ACCOUNTS.map((acc) => ({ acc, isPostable: false })),
+    ...ACCOUNTS.map((acc) => ({ acc, isPostable: true })),
+  ];
+  for (const { acc } of allAccounts) accountIds.set(acc.code, newId());
+  for (const { acc, isPostable } of allAccounts) {
+    const parentCode = parentCodeOf(acc.code);
+    await tx.account.create({
+      data: {
+        id: accountIds.get(acc.code)!,
         propertyId,
         code: acc.code,
         name: acc.name,
@@ -132,9 +138,11 @@ async function seedProperty(
         normalBalance: acc.normal,
         usaliSection: acc.section ?? null,
         departmentId: acc.dept ? departmentIds.get(acc.dept)! : null,
-      };
-    }),
-  });
+        parentId: parentCode ? accountIds.get(parentCode)! : null,
+        isPostable,
+      },
+    });
+  }
 
   // Pajak
   const taxTypeIds = new Map<string, string>();

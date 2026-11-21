@@ -36,7 +36,7 @@ describe.skipIf(!databaseUrl)('akuntansi (integrasi)', () => {
   }
 
   const post = (body: object, who = 'a_owner') => request(app).post('/api/v1/journals').set(as(who)).send(body);
-  const line = (accountId: string, debit: string, credit: string, extra: object = {}) => ({ accountId, debit, credit, ...extra });
+  const line = (accountId: string | undefined, debit: string, credit: string, extra: object = {}) => ({ accountId, debit, credit, ...extra });
 
   beforeAll(async () => {
     prisma = createPrismaClient(databaseUrl!);

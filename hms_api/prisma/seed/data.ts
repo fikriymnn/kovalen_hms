@@ -36,6 +36,45 @@ const a = (code: string, id: string, en: string, type: AccountType, normal: Norm
   ...(dept ? { dept } : {}),
 });
 
+/**
+ * Akun header (grup, tidak bisa diposting). Akun detail otomatis menjadi anak header
+ * dengan kode awalan terpanjang: 1100 → 11 → 1.
+ */
+export const HEADER_ACCOUNTS: AccountSeed[] = [
+  a('1', 'ASET', 'ASSETS', 'ASSET', 'DEBIT'),
+  a('11', 'Kas & Setara Kas', 'Cash & Cash Equivalents', 'ASSET', 'DEBIT', 'CURRENT_ASSETS'),
+  a('12', 'Piutang', 'Receivables', 'ASSET', 'DEBIT', 'CURRENT_ASSETS'),
+  a('13', 'Persediaan', 'Inventories', 'ASSET', 'DEBIT', 'CURRENT_ASSETS'),
+  a('14', 'Aset Lancar Lain', 'Other Current Assets', 'ASSET', 'DEBIT', 'CURRENT_ASSETS'),
+  a('15', 'Aset Tetap', 'Property & Equipment', 'ASSET', 'DEBIT', 'FIXED_ASSETS'),
+  a('16', 'Aset Lain', 'Other Assets', 'ASSET', 'DEBIT', 'OTHER_ASSETS'),
+  a('2', 'LIABILITAS', 'LIABILITIES', 'LIABILITY', 'CREDIT'),
+  a('21', 'Utang Usaha & Deposit', 'Payables & Deposits', 'LIABILITY', 'CREDIT', 'CURRENT_LIABILITIES'),
+  a('22', 'Utang Pajak & Service', 'Taxes & Service Charge Payable', 'LIABILITY', 'CREDIT', 'CURRENT_LIABILITIES'),
+  a('23', 'Akrual', 'Accruals', 'LIABILITY', 'CREDIT', 'CURRENT_LIABILITIES'),
+  a('24', 'Liabilitas Jangka Panjang', 'Long-term Liabilities', 'LIABILITY', 'CREDIT', 'LONG_TERM_LIABILITIES'),
+  a('3', 'EKUITAS', 'EQUITY', 'EQUITY', 'CREDIT', 'EQUITY'),
+  a('4', 'PENDAPATAN', 'REVENUE', 'REVENUE', 'CREDIT'),
+  a('41', 'Pendapatan Kamar', 'Rooms Revenue', 'REVENUE', 'CREDIT', 'ROOMS', 'ROOMS'),
+  a('42', 'Pendapatan Makanan & Minuman', 'Food & Beverage Revenue', 'REVENUE', 'CREDIT', 'FNB', 'FNB'),
+  a('43', 'Pendapatan Departemen Lain', 'Other Operated Departments Revenue', 'REVENUE', 'CREDIT', 'OOD', 'OOD'),
+  a('44', 'Pendapatan Lain-lain', 'Miscellaneous Income', 'REVENUE', 'CREDIT', 'MISC', 'MISC'),
+  a('5', 'HARGA POKOK PENJUALAN', 'COST OF SALES', 'COST_OF_SALES', 'DEBIT'),
+  a('6', 'BIAYA TENAGA KERJA', 'LABOR COSTS', 'EXPENSE', 'DEBIT', 'LABOR'),
+  a('7', 'BIAYA DEPARTEMEN OPERASIONAL', 'OPERATED DEPARTMENT EXPENSES', 'EXPENSE', 'DEBIT'),
+  a('8', 'BIAYA UNDISTRIBUTED', 'UNDISTRIBUTED OPERATING EXPENSES', 'EXPENSE', 'DEBIT'),
+  a('9', 'BIAYA TETAP & NON-OPERASIONAL', 'FIXED CHARGES & NON-OPERATING', 'EXPENSE', 'DEBIT'),
+];
+
+/** Kode header induk: awalan terpanjang yang ada di HEADER_ACCOUNTS. */
+export function parentCodeOf(code: string): string | null {
+  for (let len = code.length - 1; len >= 1; len--) {
+    const prefix = code.slice(0, len);
+    if (HEADER_ACCOUNTS.some((h) => h.code === prefix)) return prefix;
+  }
+  return null;
+}
+
 export const ACCOUNTS: AccountSeed[] = [
   // 1xxx Aset
   a('1100', 'Kas Front Office', 'Cash - Front Office', 'ASSET', 'DEBIT', 'CURRENT_ASSETS'),

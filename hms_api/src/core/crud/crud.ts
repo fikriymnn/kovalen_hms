@@ -61,6 +61,8 @@ export interface CrudResource<TCreate extends object, TUpdate extends { version:
   validate?: (ctx: CrudContext, data: Partial<TCreate> & { isActive?: boolean }, current?: Row) => Promise<void>;
   /** Model punya kolom createdBy/updatedBy */
   stampUser?: boolean;
+  /** Ubah baris database menjadi respons API (misal menambah field turunan) */
+  present?: (row: Row) => unknown;
 }
 
 export const listBaseQuerySchema = z.object({
@@ -104,13 +106,20 @@ export class CrudService<TCreate extends object, TUpdate extends { version: numb
     private readonly r: CrudResource<TCreate, TUpdate, TQuery>,
   ) {}
 
-  list(property: PropertyContext, query: TQuery & { includeInactive: boolean }) {
+  async list(property: PropertyContext, query: TQuery & { includeInactive: boolean }) {
     const { includeInactive, ...filters } = query;
-    return this.r.delegate(this.db).findMany({
+    const rows = (await this.r.delegate(this.db).findMany({
       where: { propertyId: property.propertyId, ...(includeInactive ? {} : { isActive: true }), ...(this.r.where?.(filters as TQuery) ?? {}) },
       orderBy: this.r.orderBy,
       ...(this.r.include ? { include: this.r.include } : {}),
-    });
+    })) as Row[];
+    return this.r.present ? rows.map(this.r.present) : rows;
+  }
+
+  /** Detail untuk respons API (memakai present bila ada). */
+  async view(property: PropertyContext, id: string): Promise<unknown> {
+    const row = await this.get(property, id);
+    return this.r.present ? this.r.present(row) : row;
   }
 
   async get(property: PropertyContext, id: string): Promise<Row> {
@@ -122,7 +131,7 @@ export class CrudService<TCreate extends object, TUpdate extends { version: numb
     return row;
   }
 
-  async create(actor: ActorInfo, body: TCreate): Promise<Row> {
+  async create(actor: ActorInfo, body: TCreate): Promise<unknown> {
     await this.r.validate?.({ db: this.db, property: actor.property }, body);
     const id = newId();
     await this.db.$transaction(async (tx) => {
@@ -131,10 +140,10 @@ export class CrudService<TCreate extends object, TUpdate extends { version: numb
       });
       await this.audit(tx, actor, `${this.r.entity}.create`, id, undefined, body);
     });
-    return this.get(actor.property, id);
+    return this.view(actor.property, id);
   }
 
-  async update(actor: ActorInfo, id: string, body: TUpdate): Promise<Row> {
+  async update(actor: ActorInfo, id: string, body: TUpdate): Promise<unknown> {
     const current = await this.get(actor.property, id);
     const { version, ...changes } = body;
     await this.r.validate?.({ db: this.db, property: actor.property }, changes as unknown as Partial<TCreate>, current);
@@ -148,7 +157,7 @@ export class CrudService<TCreate extends object, TUpdate extends { version: numb
       const before = Object.fromEntries(Object.keys(changes).map((k) => [k, current[k]]));
       await this.audit(tx, actor, `${this.r.entity}.update`, id, before, changes);
     });
-    return this.get(actor.property, id);
+    return this.view(actor.property, id);
   }
 
   private audit(tx: Tx, actor: ActorInfo, action: string, entityId: string, before: object | undefined, after: object): Promise<void> {
@@ -203,7 +212,7 @@ export function crudRoutes<TCreate extends object, TUpdate extends { version: nu
     res.json(await service.list(propertyOf(req), listQuery.parse(req.query) as TQuery & { includeInactive: boolean }));
   };
   const get: RequestHandler = async (req, res) => {
-    res.json(await service.get(propertyOf(req), idParamSchema.parse(req.params).id));
+    res.json(await service.view(propertyOf(req), idParamSchema.parse(req.params).id));
   };
   const create: RequestHandler = async (req, res) => {
     res.status(201).json(await service.create(actorInfo(req), r.createSchema.parse(req.body)));

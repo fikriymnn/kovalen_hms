@@ -191,6 +191,31 @@ Aturan:
 
 Di kode, semua jurnal (termasuk dari modul lain nanti) dibuat lewat `postJournal(tx, ...)` dan dibalik lewat `reverseJournal(tx, ...)` di `src/core/accounting/journal.service.ts`.
 
+### Pajak dan posting
+
+| Endpoint | Izin | Keterangan |
+|---|---|---|
+| `/api/v1/tax-types` | `tax:*` | Tipe pajak (CRUD standar) beserta riwayat tarif |
+| `POST /api/v1/tax-types/{id}/rates` | `tax:update` | Jadwalkan tarif baru `{ ratePercent, base, rounding, scale, effectiveFrom }` |
+| `DELETE /api/v1/tax-types/{id}/rates/{rateId}` | `tax:update` | Batalkan tarif terjadwal yang belum berlaku |
+| `/api/v1/transaction-codes` | `transaction_code:*` | Transaction code (CRUD standar); filter `?group=`; `missingRules` menunjukkan rule yang kurang |
+| `PUT /api/v1/transaction-codes/{id}/taxes` | `transaction_code:update` | Pajak yang melekat |
+| `PUT /api/v1/transaction-codes/{id}/posting-rules` | `posting_rule:update` | Akun debit/kredit per komponen (`BASE` dan tiap kode pajak) |
+| `POST /api/v1/transaction-codes/{id}/preview` | `transaction_code:read` | Simulasi pajak dan jurnal tanpa menyimpan |
+
+Cara hitung:
+
+- Pajak dihitung berurutan (`sequence`). Dasar `NET` = harga dasar, `NET_PLUS_PREVIOUS` = harga + pajak sebelumnya. Default: service 10%, lalu PBJT 10% dari harga + service (total 21%)
+- Harga nett (`priceIncludesTax`): harga dasar dihitung mundur dan selisih pembulatan diserap harga dasar, sehingga total selalu persis
+- Nilai negatif (koreksi) membalik pajak yang sama persis dan membalik sisi jurnal
+- Tarif bertanggal: tidak pernah diubah dan tidak berlaku surut. Tarif baru dijadwalkan, tarif lama otomatis berakhir sehari sebelumnya. Transaksi memakai tarif pada tanggalnya
+- Grup pembayaran, deposit, paid out dan transfer tidak boleh berpajak
+- Jurnal otomatis menggabungkan baris yang akunnya sama, dan departemen hanya dipasang di akun laba rugi
+
+Di kode: `postTransaction(tx, { propertyId, code: 'RM', amount, date, description, sourceModule, sourceId, createdBy })` di `src/core/posting/posting.service.ts`. Dipanggil di transaksi yang sama dengan dokumen sumbernya (folio, bill POS, ...).
+
+COA seed bertingkat: akun header (tidak bisa diposting) `1` Aset → `11` Kas & Setara Kas → `1100` Kas Front Office, dan seterusnya.
+
 ### Pengaman database
 
 Migrasi `db_guards` memasang aturan yang berlaku walaupun ada bug di kode atau query manual:
