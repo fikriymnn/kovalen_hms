@@ -51,6 +51,10 @@ describe.skipIf(!databaseUrl)('pengaman database (db_guards)', () => {
               ($2, $3, '4100', '{"id":"Kamar","en":"Rooms"}', 'REVENUE', 'CREDIT', now())`,
       [cash, revenue, propertyId],
     );
+    await c.query(
+      `INSERT INTO fiscal_periods (id, property_id, year, month, status, updated_at) VALUES ($1, $2, 2026, 11, 'OPEN', now())`,
+      [newId(), propertyId],
+    );
     return { propertyId, userId: newId(), cash, revenue };
   }
 
@@ -155,6 +159,49 @@ describe.skipIf(!databaseUrl)('pengaman database (db_guards)', () => {
       await expect(c.query(`DELETE FROM audit_logs WHERE id = $1`, [id])).rejects.toThrow(/append-only/);
       await c.query('ROLLBACK TO SAVEPOINT s');
       await expect(c.query(`TRUNCATE audit_logs`)).rejects.toThrow(/append-only/);
+    });
+  });
+
+  it('jurnal ditolak bila periode fiskal belum dibuat atau sudah ditutup', async () => {
+    await inTx(async (c, f) => {
+      await c.query(`UPDATE fiscal_periods SET status = 'CLOSED' WHERE property_id = $1`, [f.propertyId]);
+      await expect(insertEntry(c, f, [[f.cash, '1000.00', '0']])).rejects.toThrow(/tidak terbuka \(CLOSED\)/);
+    });
+    await inTx(async (c, f) => {
+      await c.query(
+        `INSERT INTO journal_entries (id, property_id, number, business_date, source_module, description, created_by)
+         VALUES ($1, $2, 'JV-X', '2026-12-01', 'MANUAL', 'test', $3)`,
+        [newId(), f.propertyId, f.userId],
+      ).then(
+        () => expect.fail('seharusnya ditolak'),
+        (e: Error) => expect(e.message).toMatch(/belum dibuat/),
+      );
+    });
+  });
+
+  it('baris jurnal hanya untuk akun postable milik hotel yang sama', async () => {
+    await inTx(async (c, f) => {
+      const other = await createFixture(c);
+      await expect(
+        insertEntry(c, f, [
+          [other.cash, '1000.00', '0'],
+          [f.revenue, '0', '1000.00'],
+        ]),
+      ).rejects.toThrow(/tidak bisa diposting/);
+    });
+    await inTx(async (c, f) => {
+      await c.query(`UPDATE accounts SET is_postable = false WHERE id = $1`, [f.cash]);
+      await expect(insertEntry(c, f, [[f.cash, '1000.00', '0']])).rejects.toThrow(/tidak bisa diposting/);
+    });
+  });
+
+  it('periode fiskal LOCKED tidak bisa diubah; periode tidak bisa dihapus', async () => {
+    await inTx(async (c, f) => {
+      await c.query('SAVEPOINT s');
+      await expect(c.query(`DELETE FROM fiscal_periods WHERE property_id = $1`, [f.propertyId])).rejects.toThrow(/tidak boleh dihapus/);
+      await c.query('ROLLBACK TO SAVEPOINT s');
+      await c.query(`UPDATE fiscal_periods SET status = 'LOCKED' WHERE property_id = $1`, [f.propertyId]);
+      await expect(c.query(`UPDATE fiscal_periods SET status = 'OPEN' WHERE property_id = $1`, [f.propertyId])).rejects.toThrow(/dikunci permanen/);
     });
   });
 

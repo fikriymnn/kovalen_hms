@@ -164,6 +164,33 @@ Di kode:
 - `getSetting(db, propertyId, SETTINGS.roundingUnit)`: nilai bertipe, default bila belum diubah. Setting baru ditambah di `src/core/settings/catalog.ts`
 - `getBusinessDate(db, propertyId)` dan `advanceBusinessDate(tx, propertyId, expected)` (untuk night audit). Database menolak business date mundur, melompat, atau dihapus
 
+### Akuntansi
+
+| Endpoint | Izin | Keterangan |
+|---|---|---|
+| `/api/v1/accounts` | `account:*` | Chart of accounts (CRUD standar); filter `?type= &isPostable=` |
+| `GET /api/v1/fiscal-periods?year=` | `fiscal_period:read` | Periode fiskal bulanan |
+| `POST /api/v1/fiscal-periods/years` | `fiscal_period:update` | Buka tahun buku (12 periode) |
+| `POST /api/v1/fiscal-periods/{id}/close` | `fiscal_period:update` | Tutup buku bulanan |
+| `POST /api/v1/fiscal-periods/{id}/reopen` | `fiscal_period:approve` | Buka kembali (wajib alasan) |
+| `POST /api/v1/fiscal-periods/{id}/lock` | `fiscal_period:approve` | Kunci permanen setelah audit |
+| `GET /api/v1/journals` | `journal:read` | Daftar jurnal; filter tanggal, modul, status, akun, kata kunci; halaman |
+| `GET /api/v1/journals/{id}` | `journal:read` | Detail beserta baris |
+| `POST /api/v1/journals` | `journal:create` | Jurnal manual |
+| `POST /api/v1/journals/{id}/reverse` | `journal:approve` | Reversal jurnal manual |
+| `GET /api/v1/reports/trial-balance?from=&to=` | `journal:read` | Neraca saldo |
+
+Aturan:
+
+- Jurnal: minimal 2 baris, tiap baris tepat satu sisi, debit = kredit, akun postable dan aktif, periode OPEN, tanggal tidak melewati business date. Nomor dari format JOURNAL
+- Jurnal tidak pernah diubah atau dihapus. Koreksi lewat reversal (debit/kredit ditukar, jurnal asal menjadi REVERSED). Jurnal dari modul lain (folio, POS, ...) dikoreksi lewat modulnya
+- Periode: tutup buku berurutan dan hanya bulan yang sudah lewat; buka kembali hanya periode tertutup terakhir; kunci permanen berurutan dan tidak bisa dibuka lagi
+- COA: akun induk harus akun header (`isPostable: false`); akun yang sudah bertransaksi tidak bisa diubah tipe, saldo normal, atau sifat postable-nya; akun bersaldo tidak bisa dinonaktifkan
+- Trial balance: akun neraca kumulatif, akun laba rugi sejak 1 Januari. Laba rugi tahun sebelumnya yang belum dijurnal tutup buku tampil sebagai baris `—` agar tetap seimbang
+- Pengaman database: jurnal ke periode yang tidak OPEN ditolak, akun di baris jurnal harus postable dan milik hotel yang sama, periode LOCKED tidak bisa diubah, periode tidak bisa dihapus
+
+Di kode, semua jurnal (termasuk dari modul lain nanti) dibuat lewat `postJournal(tx, ...)` dan dibalik lewat `reverseJournal(tx, ...)` di `src/core/accounting/journal.service.ts`.
+
 ### Pengaman database
 
 Migrasi `db_guards` memasang aturan yang berlaku walaupun ada bug di kode atau query manual:

@@ -475,6 +475,9 @@ model FiscalPeriod {
   status     PeriodStatus @default(OPEN)
   closedAt   DateTime?    @map("closed_at") @db.Timestamptz(3)
   closedBy   String?      @map("closed_by") @db.Uuid
+  lockedAt   DateTime?    @map("locked_at") @db.Timestamptz(3)
+  lockedBy   String?      @map("locked_by") @db.Uuid
+  version    Int          @default(1)
   createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt  DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -486,7 +489,8 @@ model FiscalPeriod {
 
 enum PeriodStatus {
   OPEN
-  CLOSED
+  CLOSED // tutup buku bulanan; bisa dibuka lagi dengan approval
+  LOCKED // dikunci permanen setelah audit; tidak bisa dibuka lagi
 
   @@map("period_status")
 }
