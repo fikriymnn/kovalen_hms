@@ -3830,7 +3830,7 @@ export interface paths {
                     "X-Property-Id": string;
                 };
                 path: {
-                    docType: "RESERVATION" | "FOLIO" | "INVOICE" | "RECEIPT" | "DEPOSIT" | "REFUND" | "CREDIT_NOTE" | "POS_BILL" | "JOURNAL" | "PURCHASE_ORDER" | "GOODS_RECEIPT";
+                    docType: "RESERVATION" | "FOLIO" | "INVOICE" | "AR_INVOICE" | "GROUP" | "RECEIPT" | "DEPOSIT" | "REFUND" | "CREDIT_NOTE" | "POS_BILL" | "JOURNAL" | "PURCHASE_ORDER" | "GOODS_RECEIPT";
                 };
                 cookie?: never;
             };
@@ -3888,7 +3888,7 @@ export interface paths {
                     "X-Property-Id": string;
                 };
                 path: {
-                    docType: "RESERVATION" | "FOLIO" | "INVOICE" | "RECEIPT" | "DEPOSIT" | "REFUND" | "CREDIT_NOTE" | "POS_BILL" | "JOURNAL" | "PURCHASE_ORDER" | "GOODS_RECEIPT";
+                    docType: "RESERVATION" | "FOLIO" | "INVOICE" | "AR_INVOICE" | "GROUP" | "RECEIPT" | "DEPOSIT" | "REFUND" | "CREDIT_NOTE" | "POS_BILL" | "JOURNAL" | "PURCHASE_ORDER" | "GOODS_RECEIPT";
                 };
                 cookie?: never;
             };
@@ -3946,7 +3946,7 @@ export interface paths {
                     "X-Property-Id": string;
                 };
                 path: {
-                    docType: "RESERVATION" | "FOLIO" | "INVOICE" | "RECEIPT" | "DEPOSIT" | "REFUND" | "CREDIT_NOTE" | "POS_BILL" | "JOURNAL" | "PURCHASE_ORDER" | "GOODS_RECEIPT";
+                    docType: "RESERVATION" | "FOLIO" | "INVOICE" | "AR_INVOICE" | "GROUP" | "RECEIPT" | "DEPOSIT" | "REFUND" | "CREDIT_NOTE" | "POS_BILL" | "JOURNAL" | "PURCHASE_ORDER" | "GOODS_RECEIPT";
                 };
                 cookie?: never;
             };
@@ -4015,7 +4015,7 @@ export interface paths {
                     "X-Property-Id": string;
                 };
                 path: {
-                    docType: "RESERVATION" | "FOLIO" | "INVOICE" | "RECEIPT" | "DEPOSIT" | "REFUND" | "CREDIT_NOTE" | "POS_BILL" | "JOURNAL" | "PURCHASE_ORDER" | "GOODS_RECEIPT";
+                    docType: "RESERVATION" | "FOLIO" | "INVOICE" | "AR_INVOICE" | "GROUP" | "RECEIPT" | "DEPOSIT" | "REFUND" | "CREDIT_NOTE" | "POS_BILL" | "JOURNAL" | "PURCHASE_ORDER" | "GOODS_RECEIPT";
                 };
                 cookie?: never;
             };
@@ -5702,7 +5702,7 @@ export interface paths {
                 query?: {
                     /** @description true = ikut tampilkan data nonaktif */
                     includeInactive?: string;
-                    group?: "ROOM" | "FNB" | "OTHER_REVENUE" | "ALLOWANCE" | "PAYMENT" | "DEPOSIT" | "PAID_OUT" | "TRANSFER";
+                    group?: "ROOM" | "FNB" | "OTHER_REVENUE" | "ALLOWANCE" | "PAYMENT" | "DEPOSIT" | "PAID_OUT" | "TRANSFER" | "AR_PAYMENT" | "AR_ADJUSTMENT";
                 };
                 header: {
                     /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
@@ -7102,7 +7102,7 @@ export interface paths {
         };
         /**
          * Ketersediaan kamar per tipe per malam
-         * @description `available` = kamar aktif − kamar terpesan (TENTATIVE, CONFIRMED, GUARANTEED, CHECKED_IN). Maksimal 62 malam. Butuh izin `reservation:read`.
+         * @description `available` = kamar aktif − kamar terpesan (TENTATIVE, CONFIRMED, GUARANTEED, CHECKED_IN) − `held` (sisa block grup yang belum di-pick-up, sampai cut-off). Maksimal 62 malam. Butuh izin `reservation:read`.
          */
         get: {
             parameters: {
@@ -7185,6 +7185,8 @@ export interface paths {
                     stayDate?: string;
                     /** @description Nomor reservasi, nama tamu, telepon atau nomor OTA */
                     q?: string;
+                    groupId?: string;
+                    companyId?: string;
                     limit?: number;
                     offset?: number;
                 };
@@ -8000,6 +8002,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reservations/{id}/penalty-folio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tagih denda batal / no-show
+         * @description Membuat folio non-tamu berisi denda yang tercatat di reservasi (kode dari setting `frontOffice.cancellationChargeCode`, default RMNS) dan memakai semua deposit yang belum dipakai. Sisa tagihan dilunasi / di-CL lewat endpoint folio; kelebihan deposit di-refund. Satu folio denda per reservasi. Butuh izin `folio:create`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Folio denda */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Folio"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description RESERVATION_STATUS_INVALID, PENALTY_NONE, PENALTY_FOLIO_EXISTS, TRANSACTION_CODE_INVALID, PERIOD_NOT_OPEN */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stays": {
         parameters: {
             query?: never;
@@ -8489,6 +8571,145 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stays/{id}/routes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Routing instruction kamar
+         * @description `id` = baris kamar reservasi. Route aktif berurutan sesuai prioritas. Butuh izin `folio:read`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Routing */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FolioRoute"][];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        /**
+         * Ganti routing instruction kamar
+         * @description Tagihan kamar ini yang cocok (ROOM / semua / kode tertentu) otomatis diposting ke folio tujuan: master folio, folio perusahaan atau folio kamar lain. Berlaku untuk tagihan manual, room charge dan night audit. Butuh izin `folio:update` dan `version` reservasi.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["PutFolioRoutesRequest"];
+                };
+            };
+            responses: {
+                /** @description Routing */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FolioRoute"][];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description FOLIO_CLOSED, VERSION_CONFLICT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stays/room-charges": {
         parameters: {
             query?: never;
@@ -8565,12 +8786,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Daftar folio reservasi / kamar */
+        /** Daftar folio reservasi / kamar / grup */
         get: {
             parameters: {
                 query?: {
                     reservationId?: string;
                     reservationRoomId?: string;
+                    groupId?: string;
                     status?: "OPEN" | "CLOSED";
                 };
                 header: {
@@ -8782,7 +9004,7 @@ export interface paths {
         put?: never;
         /**
          * Posting tagihan
-         * @description Transaction code grup ROOM, FNB, OTHER_REVENUE atau PAID_OUT. Service & pajak dihitung otomatis dan jurnal dibuat. Butuh izin `folio:create`.
+         * @description Transaction code grup ROOM, FNB, OTHER_REVENUE atau PAID_OUT. Service & pajak dihitung otomatis dan jurnal dibuat. Bila kamar folio ini punya routing yang cocok, tagihan masuk ke folio tujuan dan respons berisi folio tujuan. Butuh izin `folio:create`.
          */
         post: {
             parameters: {
@@ -8866,7 +9088,7 @@ export interface paths {
         put?: never;
         /**
          * Terima pembayaran
-         * @description Transaction code grup PAYMENT (tunai, kartu, QRIS, transfer, city ledger). Tercatat di shift kasir Anda. Butuh izin `folio:create`.
+         * @description Transaction code grup PAYMENT (tunai, kartu, QRIS, transfer, city ledger). Tercatat di shift kasir Anda. Kode transfer city ledger (CL) wajib `arAccountId`: invoice AR dibuat otomatis dan saldo dicek terhadap credit limit akun. Butuh izin `folio:create`.
          */
         post: {
             parameters: {
@@ -8913,6 +9135,90 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
+                /** @description AR_CREDIT_OVERRIDE_LIMIT */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description FOLIO_CLOSED, SHIFT_REQUIRED, AR_ACCOUNT_ON_HOLD, AR_CREDIT_LIMIT_EXCEEDED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/folios/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tutup master folio / folio non-tamu
+         * @description Saldo harus nol (lunasi atau transfer ke city ledger). Folio kamar ditutup lewat check-out. Butuh izin `folio:update`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CloseFolioRequest"];
+                };
+            };
+            responses: {
+                /** @description Folio */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Folio"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
                 /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
                 403: {
                     headers: {
@@ -8922,7 +9228,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description FOLIO_CLOSED, SHIFT_REQUIRED */
+                /** @description FOLIO_BALANCE_NOT_ZERO, FOLIO_CLOSE_VIA_CHECKOUT, VERSION_CONFLICT */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -9034,7 +9340,7 @@ export interface paths {
         put?: never;
         /**
          * Void baris folio
-         * @description Membuat baris + jurnal pembalik. Hanya di business date yang sama (setelah night audit gunakan adjustment). Nilai dibatasi approval limit `folio.void` role Anda. Butuh izin `folio:update`.
+         * @description Membuat baris + jurnal pembalik. Hanya di business date yang sama (setelah night audit gunakan adjustment). Void transfer CL ikut membatalkan invoice AR-nya (ditolak bila sudah ada pelunasan). Nilai dibatasi approval limit `folio.void` role Anda. Butuh izin `folio:update`.
          */
         post: {
             parameters: {
@@ -9543,6 +9849,2093 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/companies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Daftar perusahaan & travel agent
+         * @description Profil berlaku untuk seluruh organisasi. `arAccount` = akun city ledger di hotel aktif. Butuh izin `company:read`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Cari kode, nama atau kota */
+                    q?: string;
+                    type?: "CORPORATE" | "TRAVEL_AGENT" | "GOVERNMENT" | "OTHER";
+                    includeInactive?: string;
+                    limit?: number;
+                };
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Daftar */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Company"][];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Tambah perusahaan / travel agent
+         * @description Kode unik dalam organisasi. Butuh izin `company:create`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CreateCompanyRequest"];
+                };
+            };
+            responses: {
+                /** @description Dibuat */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Company"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description DUPLICATE_VALUE */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/companies/{id}/rate-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rate kontrak perusahaan di hotel aktif */
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Kontrak */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CompanyRatePlan"][];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        /**
+         * Ganti rate kontrak perusahaan
+         * @description Rate plan restricted hanya bisa dipakai reservasi/grup perusahaan yang kontraknya mencakup semua malam menginap. Masa berlaku kosong = tanpa batas. Butuh izin `company:update` dan `version` perusahaan.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["PutCompanyRatePlansRequest"];
+                };
+            };
+            responses: {
+                /** @description Kontrak */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CompanyRatePlan"][];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description VERSION_CONFLICT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/companies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detail perusahaan */
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Detail */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Company"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description NOT_FOUND */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Ubah / nonaktifkan perusahaan
+         * @description Butuh izin `company:update` dan `version` terakhir.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateCompanyRequest"];
+                };
+            };
+            responses: {
+                /** @description Diubah */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Company"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description VERSION_CONFLICT, DUPLICATE_VALUE */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar grup */
+        get: {
+            parameters: {
+                query?: {
+                    status?: "TENTATIVE" | "DEFINITE" | "CANCELLED";
+                    /** @description Grup yang menginap pada/ setelah tanggal ini */
+                    from?: string;
+                    to?: string;
+                    /** @description Nomor atau nama grup */
+                    q?: string;
+                    companyId?: string;
+                    limit?: number;
+                    offset?: number;
+                };
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Daftar */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["GroupList"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Buat grup + block kamar
+         * @description Block menahan kamar dari inventori umum sampai `cutOffDate`. Penambahan block dicek terhadap ketersediaan (kapasitas + batas overbooking). Butuh izin `group:create`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CreateGroupRequest"];
+                };
+            };
+            responses: {
+                /** @description Grup */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Group"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description NO_AVAILABILITY */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/groups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detail grup: block, pick-up per tipe per malam, master folio, jumlah reservasi */
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Grup */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Group"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description NOT_FOUND */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Ubah grup
+         * @description Status TENTATIVE ↔ DEFINITE. Tanggal baru harus tetap mencakup semua block. Butuh izin `group:update` dan `version` terakhir.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateGroupRequest"];
+                };
+            };
+            responses: {
+                /** @description Grup */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Group"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description VERSION_CONFLICT, GROUP_CANCELLED, GROUP_BLOCK_OUTSIDE_DATES */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/groups/{id}/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Ganti seluruh block grup
+         * @description Baris 0 kamar dibuang. Block boleh lebih kecil dari pick-up (kelebihan memakai inventori umum). Butuh izin `group:update`.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["PutGroupBlocksRequest"];
+                };
+            };
+            responses: {
+                /** @description Grup */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Group"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description NO_AVAILABILITY, VERSION_CONFLICT, GROUP_CANCELLED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/groups/{id}/rooming-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Impor rooming list → reservasi grup
+         * @description Semua baris disimpan atau tidak sama sekali. Status reservasi: CONFIRMED bila grup DEFINITE, TENTATIVE bila belum. Rate plan dari grup; harga per malam dari block bila diisi. Butuh izin `group:update` dan `reservation:create`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["RoomingListRequest"];
+                };
+            };
+            responses: {
+                /** @description Reservasi dibuat */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoomingListResult"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description NO_AVAILABILITY, GROUP_CANCELLED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/groups/{id}/master-folio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Buka master folio grup
+         * @description Satu master folio per grup; tagihan bersama diposting lewat endpoint folio biasa. Butuh izin `group:update` dan `folio:create`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Folio */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Folio"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description MASTER_FOLIO_EXISTS, GROUP_CANCELLED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/groups/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Batalkan grup
+         * @description Semua reservasi grup yang belum check-in ikut batal dengan denda sesuai rate plan (bisa dihapus dengan `waivePenalty`, butuh `group:approve`). Ditolak bila ada tamu in-house atau master folio masih bersaldo; master folio bersaldo nol ditutup.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CancelGroupRequest"];
+                };
+            };
+            responses: {
+                /** @description Grup */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Group"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PENALTY_WAIVE_FORBIDDEN */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description GROUP_HAS_IN_HOUSE, FOLIO_BALANCE_NOT_ZERO, VERSION_CONFLICT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ar/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Daftar akun city ledger
+         * @description Saldo dihitung saat dibaca: `balance` = sisa invoice − pembayaran belum dialokasikan. Butuh izin `city_ledger:read`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Cari kode akun atau nama perusahaan */
+                    q?: string;
+                    includeInactive?: string;
+                    /** @description Hanya akun yang masih bersaldo */
+                    withBalance?: string;
+                };
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Daftar */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ArAccount"][];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Buka akun city ledger untuk perusahaan
+         * @description Satu akun per perusahaan per hotel. Butuh izin `city_ledger:create`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CreateArAccountRequest"];
+                };
+            };
+            responses: {
+                /** @description Akun */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ArAccount"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description AR_ACCOUNT_EXISTS, DUPLICATE_VALUE */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ar/accounts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detail akun city ledger */
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Akun */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ArAccount"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description NOT_FOUND */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Ubah credit limit, termin, tahan kredit, nonaktifkan
+         * @description Butuh izin `city_ledger:update` dan `version` terakhir.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateArAccountRequest"];
+                };
+            };
+            responses: {
+                /** @description Akun */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ArAccount"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description VERSION_CONFLICT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/ar/accounts/{id}/statement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Statement akun per periode
+         * @description Saldo awal, mutasi (invoice, pembayaran, void pembayaran, credit note) dan saldo akhir.
+         */
+        get: {
+            parameters: {
+                query: {
+                    from: string;
+                    to: string;
+                };
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Statement */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ArStatement"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ar/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Daftar invoice city ledger
+         * @description Invoice lahir dari transfer folio dengan kode pembayaran CL (`POST /folios/{id}/payments` + `arAccountId`).
+         */
+        get: {
+            parameters: {
+                query?: {
+                    arAccountId?: string;
+                    status?: "OPEN" | "PAID" | "VOID";
+                    /** @description true = hanya yang lewat jatuh tempo */
+                    overdue?: string;
+                    /** @description Nomor invoice, nomor folio atau keterangan */
+                    q?: string;
+                    limit?: number;
+                    offset?: number;
+                };
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Daftar */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ArInvoiceList"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ar/invoices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detail invoice + rincian folio + pelunasan */
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Invoice */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ArInvoice"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description NOT_FOUND */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ar/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar pembayaran city ledger */
+        get: {
+            parameters: {
+                query?: {
+                    arAccountId?: string;
+                    /** @description true = hanya yang masih punya sisa belum dialokasikan */
+                    unapplied?: string;
+                    limit?: number;
+                    offset?: number;
+                };
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Daftar */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ArPaymentList"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Terima pembayaran city ledger
+         * @description Transaction code grup AR_PAYMENT; jurnal Dr kas/bank, Cr City Ledger. Alokasi opsional; sisa menjadi kredit akun. Pembayaran tunai tercatat di shift kasir Anda. Butuh izin `city_ledger:create`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ArPaymentRequest"];
+                };
+            };
+            responses: {
+                /** @description Pembayaran */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ArPayment"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description AR_ALLOCATION_EXCEEDS_INVOICE, AR_ALLOCATION_EXCEEDS_PAYMENT, SHIFT_REQUIRED, PERIOD_NOT_OPEN */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ar/payments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detail pembayaran + alokasi */
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Pembayaran */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ArPayment"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description NOT_FOUND */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ar/payments/{id}/allocations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Alokasikan sisa pembayaran ke invoice */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ArAllocateRequest"];
+                };
+            };
+            responses: {
+                /** @description Pembayaran */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ArPayment"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description AR_ALLOCATION_EXCEEDS_INVOICE, AR_ALLOCATION_EXCEEDS_PAYMENT, AR_PAYMENT_VOIDED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ar/payments/{id}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Void pembayaran city ledger
+         * @description Jurnal pembalik di business date, alokasi dilepas dan invoice kembali OPEN. Butuh izin `city_ledger:approve`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["VoidArPaymentRequest"];
+                };
+            };
+            responses: {
+                /** @description Pembayaran */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ArPayment"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description AR_PAYMENT_VOIDED, PERIOD_NOT_OPEN */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ar/credit-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Credit note invoice
+         * @description Transaction code grup AR_ADJUSTMENT; jurnal Dr allowance, Cr City Ledger. Dibatasi approval limit `ar.adjust`. Butuh izin `city_ledger:update`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ArCreditNoteRequest"];
+                };
+            };
+            responses: {
+                /** @description Credit note */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ArCreditNote"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description AR_ADJUST_LIMIT_EXCEEDED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description AR_ALLOCATION_EXCEEDS_INVOICE */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ar/aging": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Aging piutang (umur dari jatuh tempo)
+         * @description Per akun: belum jatuh tempo, 1–30, 31–60, 61–90, >90 hari menurut business date.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Aging */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ArAging"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/license/status": {
         parameters: {
             query?: never;
@@ -9841,13 +12234,13 @@ export interface components {
          */
         Permission: {
             /** @enum {string} */
-            feature: "organization" | "property" | "building" | "floor" | "room_type" | "room" | "department" | "cost_center" | "user" | "role" | "device" | "setting" | "audit_log" | "business_date" | "license" | "fiscal_period" | "account" | "journal" | "transaction_code" | "posting_rule" | "tax" | "guest" | "rate_plan" | "reservation" | "stay" | "folio" | "cashier_shift";
+            feature: "organization" | "property" | "building" | "floor" | "room_type" | "room" | "department" | "cost_center" | "user" | "role" | "device" | "setting" | "audit_log" | "business_date" | "license" | "fiscal_period" | "account" | "journal" | "transaction_code" | "posting_rule" | "tax" | "guest" | "rate_plan" | "reservation" | "stay" | "folio" | "cashier_shift" | "company" | "group" | "city_ledger";
             /** @enum {string} */
             action: "create" | "read" | "update" | "delete" | "approve";
         };
         ApprovalLimit: {
             /** @enum {string} */
-            action: "folio.void" | "folio.rebate" | "folio.discount" | "folio.refund" | "rate.override" | "ar.write_off" | "purchase.approve";
+            action: "folio.void" | "folio.rebate" | "folio.discount" | "folio.refund" | "rate.override" | "ar.write_off" | "ar.adjust" | "ar.creditOverride" | "purchase.approve";
             /**
              * @description null = tanpa batas
              * @example 500000.00
@@ -10333,13 +12726,18 @@ export interface components {
                 en?: string;
             };
             /** @enum {string} */
-            group: "ROOM" | "FNB" | "OTHER_REVENUE" | "ALLOWANCE" | "PAYMENT" | "DEPOSIT" | "PAID_OUT" | "TRANSFER";
+            group: "ROOM" | "FNB" | "OTHER_REVENUE" | "ALLOWANCE" | "PAYMENT" | "DEPOSIT" | "PAID_OUT" | "TRANSFER" | "AR_PAYMENT" | "AR_ADJUSTMENT";
             departmentId?: string | null;
             /**
              * @description true = harga input sudah termasuk service & pajak (nett)
              * @default false
              */
             priceIncludesTax: boolean;
+            /**
+             * @description Hanya grup PAYMENT: memindahkan saldo folio ke city ledger (wajib pilih akun AR)
+             * @default false
+             */
+            arTransfer: boolean;
             /** @default 0 */
             sortOrder: number;
         };
@@ -10361,10 +12759,12 @@ export interface components {
                 en?: string;
             };
             /** @enum {string} */
-            group?: "ROOM" | "FNB" | "OTHER_REVENUE" | "ALLOWANCE" | "PAYMENT" | "DEPOSIT" | "PAID_OUT" | "TRANSFER";
+            group?: "ROOM" | "FNB" | "OTHER_REVENUE" | "ALLOWANCE" | "PAYMENT" | "DEPOSIT" | "PAID_OUT" | "TRANSFER" | "AR_PAYMENT" | "AR_ADJUSTMENT";
             departmentId?: string | null;
             /** @description true = harga input sudah termasuk service & pajak (nett) */
             priceIncludesTax?: boolean;
+            /** @description Hanya grup PAYMENT: memindahkan saldo folio ke city ledger (wajib pilih akun AR) */
+            arTransfer?: boolean;
             sortOrder?: number;
         };
         PutTransactionCodeTaxesRequest: {
@@ -10478,6 +12878,11 @@ export interface components {
             depositPercent: string | null;
             /** @default 0 */
             sortOrder: number;
+            /**
+             * @description Rate kontrak: hanya untuk perusahaan yang punya kontrak (lihat /companies/{id}/rate-plans)
+             * @default false
+             */
+            restricted: boolean;
         };
         UpdateRatePlanRequest: {
             /** @description Nilai `version` terakhir yang Anda baca */
@@ -10515,6 +12920,7 @@ export interface components {
             deposit?: "NONE" | "FIRST_NIGHT" | "PERCENT" | "FULL";
             depositPercent?: string | null;
             sortOrder?: number;
+            restricted?: boolean;
         };
         PutRatePlanPricesRequest: {
             /** @description Nilai `version` terakhir yang Anda baca */
@@ -10581,6 +12987,16 @@ export interface components {
             channelRef?: string | null;
             notes?: string | null;
             specialRequests?: string | null;
+            /** @description Perusahaan / travel agent pemesan */
+            companyId?: string | null;
+            /**
+             * @description ROOM/ALL_TO_COMPANY: saat check-in dibuat folio perusahaan dan tagihan di-route otomatis (wajib companyId)
+             * @default GUEST_PAYS
+             * @enum {string}
+             */
+            billing: "GUEST_PAYS" | "ROOM_TO_COMPANY" | "ALL_TO_COMPANY";
+            /** @description Masuk ke grup: kamar diambil dari block grup dan harga per malam memakai harga block (bila diisi) */
+            groupId?: string | null;
             rooms: components["schemas"]["ReservationLineInput"][];
         };
         ReservationLineInput: {
@@ -10618,6 +13034,16 @@ export interface components {
         };
         ReservationQuoteRequest: {
             rooms: components["schemas"]["ReservationLineInput"][];
+            /**
+             * Format: uuid
+             * @description Hitung dengan harga block grup
+             */
+            groupId?: string;
+            /**
+             * Format: uuid
+             * @description Perusahaan (untuk rate kontrak)
+             */
+            companyId?: string;
         };
         UpdateReservationRequest: {
             /** @description Nilai `version` terakhir yang Anda baca */
@@ -10630,6 +13056,9 @@ export interface components {
             channelRef?: string | null;
             notes?: string | null;
             specialRequests?: string | null;
+            companyId?: string | null;
+            /** @enum {string} */
+            billing?: "GUEST_PAYS" | "ROOM_TO_COMPANY" | "ALL_TO_COMPANY";
             /** @description Ganti seluruh daftar kamar; harga dihitung ulang */
             rooms?: components["schemas"]["ReservationLineInput"][];
         };
@@ -10708,6 +13137,23 @@ export interface components {
              */
             departureDate: string;
         };
+        PutFolioRoutesRequest: {
+            /** @description `version` reservasi */
+            version: number;
+            /** @description Ganti semua routing kamar ini; urutan = prioritas */
+            routes: components["schemas"]["FolioRouteInput"][];
+        };
+        FolioRouteInput: {
+            /** Format: uuid */
+            targetFolioId: string;
+            /**
+             * @description ROOM = tagihan kamar (grup ROOM); ALL = semua tagihan; CODES = kode tertentu
+             * @enum {string}
+             */
+            scope: "ROOM" | "ALL" | "CODES";
+            /** @default [] */
+            transactionCodeIds: string[];
+        };
         CreateFolioRequest: {
             /** Format: uuid */
             reservationRoomId: string;
@@ -10730,6 +13176,21 @@ export interface components {
             /** @example 150000.00 */
             amount: string;
             reference?: string | null;
+            /**
+             * Format: uuid
+             * @description Wajib untuk kode transfer city ledger (CL): akun AR tujuan
+             */
+            arAccountId?: string;
+            /**
+             * @description Lewati credit limit akun AR; butuh izin `city_ledger:approve` dan approval limit `ar.creditOverride`
+             * @default false
+             */
+            overrideCreditLimit: boolean;
+        };
+        /** @description Tutup master folio / folio non-tamu (saldo harus nol) */
+        CloseFolioRequest: {
+            /** @description Nilai `version` terakhir yang Anda baca */
+            version: number;
         };
         /** @description Kembalikan kelebihan bayar / sisa deposit ke tamu */
         FolioRefundRequest: {
@@ -10757,6 +13218,282 @@ export interface components {
             /** @example 150000.00 */
             countedCash: string;
             note?: string | null;
+        };
+        CreateCompanyRequest: {
+            /** @example TLKM */
+            code: string;
+            /** @example PT Telekomunikasi Nusantara */
+            name: string;
+            /**
+             * @default CORPORATE
+             * @enum {string}
+             */
+            type: "CORPORATE" | "TRAVEL_AGENT" | "GOVERNMENT" | "OTHER";
+            legalName?: string | null;
+            npwp?: string | null;
+            address?: string | null;
+            city?: string | null;
+            email?: string | null;
+            phone?: string | null;
+            contactName?: string | null;
+            notes?: string | null;
+        };
+        PutCompanyRatePlansRequest: {
+            /** @description `version` perusahaan */
+            version: number;
+            /** @description Ganti semua rate kontrak perusahaan di hotel aktif */
+            ratePlans: {
+                /** Format: uuid */
+                ratePlanId: string;
+                validFrom?: string | null;
+                validTo?: string | null;
+            }[];
+        };
+        UpdateCompanyRequest: {
+            /** @description Nilai `version` terakhir yang Anda baca */
+            version: number;
+            /** @description false = nonaktifkan (tidak ada hapus permanen) */
+            isActive?: boolean;
+            /** @example TLKM */
+            code?: string;
+            /** @example PT Telekomunikasi Nusantara */
+            name?: string;
+            /** @enum {string} */
+            type?: "CORPORATE" | "TRAVEL_AGENT" | "GOVERNMENT" | "OTHER";
+            legalName?: string | null;
+            npwp?: string | null;
+            address?: string | null;
+            city?: string | null;
+            email?: string | null;
+            phone?: string | null;
+            contactName?: string | null;
+            notes?: string | null;
+        };
+        CreateGroupRequest: {
+            /** @example Rombongan Seminar Telnus */
+            name: string;
+            companyId?: string | null;
+            /** @description Akun city ledger tagihan grup (harus milik perusahaan grup) */
+            arAccountId?: string | null;
+            contactName?: string | null;
+            contactPhone?: string | null;
+            contactEmail?: string | null;
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            arrivalDate: string;
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            departureDate: string;
+            /**
+             * Format: date
+             * @description Sisa block yang belum di-pick-up dilepas setelah tanggal ini; maksimal tanggal kedatangan
+             * @example 2026-12-24
+             */
+            cutOffDate: string;
+            /**
+             * Format: uuid
+             * @description Rate plan reservasi grup (pajak, kebijakan batal & deposit)
+             */
+            ratePlanId: string;
+            notes?: string | null;
+            /**
+             * @default TENTATIVE
+             * @enum {string}
+             */
+            status: "TENTATIVE" | "DEFINITE";
+            /**
+             * @description ROOM/ALL_TO_MASTER: saat check-in tagihan peserta di-route otomatis ke master folio
+             * @default GUEST_PAYS
+             * @enum {string}
+             */
+            billing: "GUEST_PAYS" | "ROOM_TO_MASTER" | "ALL_TO_MASTER";
+            /** @default [] */
+            blocks: components["schemas"]["GroupBlockInput"][];
+        };
+        GroupBlockInput: {
+            /** Format: uuid */
+            roomTypeId: string;
+            /**
+             * Format: date
+             * @description Malam menginap
+             * @example 2026-12-24
+             */
+            date: string;
+            rooms: number;
+            /** @description Harga grup per malam (sebelum pajak sesuai rate plan); kosong = harga rate plan */
+            rate?: string | null;
+        };
+        UpdateGroupRequest: {
+            /** @description Nilai `version` terakhir yang Anda baca */
+            version: number;
+            /** @enum {string} */
+            status?: "TENTATIVE" | "DEFINITE";
+            /**
+             * @description ROOM/ALL_TO_MASTER: saat check-in tagihan peserta di-route otomatis ke master folio
+             * @enum {string}
+             */
+            billing?: "GUEST_PAYS" | "ROOM_TO_MASTER" | "ALL_TO_MASTER";
+            /** @example Rombongan Seminar Telnus */
+            name?: string;
+            companyId?: string | null;
+            /** @description Akun city ledger tagihan grup (harus milik perusahaan grup) */
+            arAccountId?: string | null;
+            contactName?: string | null;
+            contactPhone?: string | null;
+            contactEmail?: string | null;
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            arrivalDate?: string;
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            departureDate?: string;
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            cutOffDate?: string;
+            /** Format: uuid */
+            ratePlanId?: string;
+            notes?: string | null;
+        };
+        PutGroupBlocksRequest: {
+            /** @description Nilai `version` terakhir yang Anda baca */
+            version: number;
+            /** @description Ganti seluruh block grup */
+            blocks: components["schemas"]["GroupBlockInput"][];
+        };
+        /** @description Satu baris = satu reservasi satu kamar. Profil tamu dicocokkan lewat telepon/email, bila tidak ada dibuat baru. */
+        RoomingListRequest: {
+            rows: components["schemas"]["RoomingListRow"][];
+        };
+        RoomingListRow: {
+            guestName: string;
+            phone?: string | null;
+            email?: string | null;
+            /** @description Kode tipe kamar, misal STD */
+            roomTypeCode: string;
+            /**
+             * Format: date
+             * @description Kosong = tanggal kedatangan grup
+             * @example 2026-12-24
+             */
+            arrivalDate?: string;
+            /**
+             * Format: date
+             * @description Kosong = tanggal keberangkatan grup
+             * @example 2026-12-24
+             */
+            departureDate?: string;
+            /** @default 1 */
+            adults: number;
+            /** @default 0 */
+            children: number;
+            notes?: string | null;
+        };
+        CancelGroupRequest: {
+            /** @description Nilai `version` terakhir yang Anda baca */
+            version: number;
+            reason: string;
+            /**
+             * @description Hapus denda batal reservasi grup; butuh izin `group:approve`
+             * @default false
+             */
+            waivePenalty: boolean;
+        };
+        CreateArAccountRequest: {
+            /** Format: uuid */
+            companyId: string;
+            /**
+             * @description Kosong = kode perusahaan
+             * @example A
+             */
+            code?: string;
+            /** @description Batas piutang; null = tanpa batas */
+            creditLimit?: string | null;
+            /**
+             * @description Jatuh tempo invoice = tanggal invoice + N hari
+             * @default 30
+             */
+            termDays: number;
+            /**
+             * @description true = tahan: tidak bisa menerima transfer CL baru
+             * @default false
+             */
+            creditHold: boolean;
+            billingEmail?: string | null;
+            billingAddress?: string | null;
+            notes?: string | null;
+        };
+        UpdateArAccountRequest: {
+            /** @description Nilai `version` terakhir yang Anda baca */
+            version: number;
+            isActive?: boolean;
+            /** @example A */
+            code?: string;
+            /** @description Batas piutang; null = tanpa batas */
+            creditLimit?: string | null;
+            /** @description Jatuh tempo invoice = tanggal invoice + N hari */
+            termDays?: number;
+            /** @description true = tahan: tidak bisa menerima transfer CL baru */
+            creditHold?: boolean;
+            billingEmail?: string | null;
+            billingAddress?: string | null;
+            notes?: string | null;
+        };
+        ArPaymentRequest: {
+            /** Format: uuid */
+            arAccountId: string;
+            /**
+             * Format: uuid
+             * @description Transaction code grup AR_PAYMENT (tunai, transfer, kartu, QRIS)
+             */
+            transactionCodeId: string;
+            /** @example 150000.00 */
+            amount: string;
+            reference?: string | null;
+            note?: string | null;
+            /**
+             * @description Alokasi ke invoice; sisa menjadi kredit akun (unapplied)
+             * @default []
+             */
+            allocations: {
+                /** Format: uuid */
+                invoiceId: string;
+                /** @example 150000.00 */
+                amount: string;
+            }[];
+        };
+        ArAllocateRequest: {
+            allocations: {
+                /** Format: uuid */
+                invoiceId: string;
+                /** @example 150000.00 */
+                amount: string;
+            }[];
+        };
+        VoidArPaymentRequest: {
+            reason: string;
+        };
+        /** @description Potongan nilai invoice. Dibatasi approval limit `ar.adjust`. */
+        ArCreditNoteRequest: {
+            /** Format: uuid */
+            invoiceId: string;
+            /**
+             * Format: uuid
+             * @description Transaction code grup AR_ADJUSTMENT
+             */
+            transactionCodeId: string;
+            /** @example 150000.00 */
+            amount: string;
+            reason: string;
         };
         InstallLicenseRequest: {
             /** @description Isi file lisensi (KHMS1....) */
@@ -11228,7 +13965,7 @@ export interface components {
         };
         Numbering: {
             /** @enum {string} */
-            docType: "RESERVATION" | "FOLIO" | "INVOICE" | "RECEIPT" | "DEPOSIT" | "REFUND" | "CREDIT_NOTE" | "POS_BILL" | "JOURNAL" | "PURCHASE_ORDER" | "GOODS_RECEIPT";
+            docType: "RESERVATION" | "FOLIO" | "INVOICE" | "AR_INVOICE" | "GROUP" | "RECEIPT" | "DEPOSIT" | "REFUND" | "CREDIT_NOTE" | "POS_BILL" | "JOURNAL" | "PURCHASE_ORDER" | "GOODS_RECEIPT";
             label: {
                 id: string;
                 en: string;
@@ -11534,11 +14271,15 @@ export interface components {
                 en?: string;
             };
             /** @enum {string} */
-            group: "ROOM" | "FNB" | "OTHER_REVENUE" | "ALLOWANCE" | "PAYMENT" | "DEPOSIT" | "PAID_OUT" | "TRANSFER";
+            group: "ROOM" | "FNB" | "OTHER_REVENUE" | "ALLOWANCE" | "PAYMENT" | "DEPOSIT" | "PAID_OUT" | "TRANSFER" | "AR_PAYMENT" | "AR_ADJUSTMENT";
             departmentId: string | null;
             /** @description true = harga input sudah termasuk service & pajak (nett) */
             priceIncludesTax: boolean;
+            /** @description Hanya grup PAYMENT: memindahkan saldo folio ke city ledger (wajib pilih akun AR) */
+            arTransfer: boolean;
             sortOrder: number;
+            /** @description Pembayaran tunai (dihitung di laci kasir) */
+            isCash: boolean;
             taxes: {
                 /** Format: uuid */
                 id: string;
@@ -11671,6 +14412,7 @@ export interface components {
             deposit: "NONE" | "FIRST_NIGHT" | "PERCENT" | "FULL";
             depositPercent: string | null;
             sortOrder: number;
+            restricted: boolean;
             isActive: boolean;
             version: number;
             /** Format: date-time */
@@ -11726,6 +14468,8 @@ export interface components {
                      */
                     date: string;
                     booked: number;
+                    /** @description Sisa block grup yang belum di-pick-up */
+                    held: number;
                     available: number;
                 }[];
             }[];
@@ -11763,6 +14507,18 @@ export interface components {
                 phone: string | null;
                 isVip: boolean;
             };
+            company: {
+                /** Format: uuid */
+                id: string;
+                code: string;
+                name: string;
+            } | null;
+            group: {
+                /** Format: uuid */
+                id: string;
+                number: string;
+                name: string;
+            } | null;
             roomCount: number;
             roomTypes: string[];
             roomNumbers: string[];
@@ -11813,6 +14569,29 @@ export interface components {
                 email: string | null;
                 isVip: boolean;
             };
+            company: {
+                /** Format: uuid */
+                id: string;
+                code: string;
+                name: string;
+            } | null;
+            group: {
+                /** Format: uuid */
+                id: string;
+                number: string;
+                name: string;
+            } | null;
+            /** @enum {string} */
+            billing: "GUEST_PAYS" | "ROOM_TO_COMPANY" | "ALL_TO_COMPANY";
+            /** @description Folio tagihan denda batal / no-show */
+            penaltyFolio: {
+                /** Format: uuid */
+                id: string;
+                number: string;
+                /** @enum {string} */
+                status: "OPEN" | "CLOSED";
+                balance: string;
+            } | null;
             rooms: {
                 /** Format: uuid */
                 id: string;
@@ -11948,6 +14727,63 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         }[];
+        Folio: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            /** @enum {string} */
+            type: "GUEST" | "MASTER" | "NON_GUEST";
+            name: string;
+            /** @enum {string} */
+            status: "OPEN" | "CLOSED";
+            invoiceNumber: string | null;
+            group: {
+                /** Format: uuid */
+                id: string;
+                number: string;
+                name: string;
+            } | null;
+            reservationId: string | null;
+            reservationRoomId: string | null;
+            room: string | null;
+            version: number;
+            closedAt: string | null;
+            totals: {
+                charges: string;
+                payments: string;
+                balance: string;
+            };
+            lines: {
+                /** Format: uuid */
+                id: string;
+                /**
+                 * Format: date
+                 * @example 2026-12-24
+                 */
+                businessDate: string;
+                /** @enum {string} */
+                kind: "CHARGE" | "PAYMENT" | "TRANSFER";
+                code: string;
+                description: string;
+                baseAmount: string;
+                taxAmount: string;
+                amount: string;
+                reference: string | null;
+                voidOfId: string | null;
+                voidedBy: string | null;
+                transferred: boolean;
+                nightDate: string | null;
+                /** @description Invoice city ledger dari transfer CL */
+                arInvoice: {
+                    /** Format: uuid */
+                    id: string;
+                    number: string;
+                } | null;
+                /** Format: date-time */
+                createdAt: string;
+                createdBy: string | null;
+            }[];
+        };
         Stay: {
             /** Format: uuid */
             id: string;
@@ -12008,6 +14844,30 @@ export interface components {
                 balance: string;
             }[];
         };
+        FolioRoute: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            scope: "ROOM" | "ALL" | "CODES";
+            transactionCodes: {
+                /** Format: uuid */
+                id: string;
+                code: string;
+            }[];
+            target: {
+                /** Format: uuid */
+                id: string;
+                number: string;
+                name: string;
+                /** @enum {string} */
+                type: "GUEST" | "MASTER" | "NON_GUEST";
+                /** @enum {string} */
+                status: "OPEN" | "CLOSED";
+                room: string | null;
+            };
+            /** Format: date-time */
+            createdAt: string;
+        };
         RoomChargeResult: {
             /**
              * Format: date
@@ -12026,52 +14886,11 @@ export interface components {
             /** @enum {string} */
             status: "OPEN" | "CLOSED";
             balance: string;
+            /** @enum {string} */
+            type: "GUEST" | "MASTER" | "NON_GUEST";
             reservationRoomId: string | null;
             invoiceNumber: string | null;
         }[];
-        Folio: {
-            /** Format: uuid */
-            id: string;
-            number: string;
-            name: string;
-            /** @enum {string} */
-            status: "OPEN" | "CLOSED";
-            invoiceNumber: string | null;
-            reservationId: string | null;
-            reservationRoomId: string | null;
-            room: string | null;
-            version: number;
-            closedAt: string | null;
-            totals: {
-                charges: string;
-                payments: string;
-                balance: string;
-            };
-            lines: {
-                /** Format: uuid */
-                id: string;
-                /**
-                 * Format: date
-                 * @example 2026-12-24
-                 */
-                businessDate: string;
-                /** @enum {string} */
-                kind: "CHARGE" | "PAYMENT" | "TRANSFER";
-                code: string;
-                description: string;
-                baseAmount: string;
-                taxAmount: string;
-                amount: string;
-                reference: string | null;
-                voidOfId: string | null;
-                voidedBy: string | null;
-                transferred: boolean;
-                nightDate: string | null;
-                /** Format: date-time */
-                createdAt: string;
-                createdBy: string | null;
-            }[];
-        };
         CashierShift: {
             /** Format: uuid */
             id: string;
@@ -12102,6 +14921,501 @@ export interface components {
                 count: number;
                 amount: string;
             }[];
+        };
+        Company: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizationId: string;
+            code: string;
+            name: string;
+            /** @enum {string} */
+            type: "CORPORATE" | "TRAVEL_AGENT" | "GOVERNMENT" | "OTHER";
+            legalName: string | null;
+            npwp: string | null;
+            address: string | null;
+            city: string | null;
+            email: string | null;
+            phone: string | null;
+            contactName: string | null;
+            notes: string | null;
+            isActive: boolean;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** @description Akun city ledger perusahaan di hotel aktif */
+            arAccount: {
+                /** Format: uuid */
+                id: string;
+                code: string;
+                creditLimit: string | null;
+                termDays: number;
+                creditHold: boolean;
+                isActive: boolean;
+            } | null;
+        };
+        CompanyRatePlan: {
+            /** Format: uuid */
+            ratePlanId: string;
+            code: string;
+            name: {
+                id: string;
+                en?: string;
+            };
+            restricted: boolean;
+            validFrom: string | null;
+            validTo: string | null;
+        };
+        GroupList: {
+            items: components["schemas"]["GroupSummary"][];
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        GroupSummary: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            name: string;
+            /** @enum {string} */
+            status: "TENTATIVE" | "DEFINITE" | "CANCELLED";
+            /** @enum {string} */
+            billing: "GUEST_PAYS" | "ROOM_TO_MASTER" | "ALL_TO_MASTER";
+            company: {
+                /** Format: uuid */
+                id: string;
+                code: string;
+                name: string;
+            } | null;
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            arrivalDate: string;
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            departureDate: string;
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            cutOffDate: string;
+            ratePlan: {
+                /** Format: uuid */
+                id: string;
+                code: string;
+            };
+            blockedRoomNights: number;
+            pickedUpRoomNights: number;
+            version: number;
+        };
+        Group: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            name: string;
+            /** @enum {string} */
+            status: "TENTATIVE" | "DEFINITE" | "CANCELLED";
+            /** @enum {string} */
+            billing: "GUEST_PAYS" | "ROOM_TO_MASTER" | "ALL_TO_MASTER";
+            company: {
+                /** Format: uuid */
+                id: string;
+                code: string;
+                name: string;
+            } | null;
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            arrivalDate: string;
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            departureDate: string;
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            cutOffDate: string;
+            ratePlan: {
+                /** Format: uuid */
+                id: string;
+                code: string;
+            };
+            blockedRoomNights: number;
+            pickedUpRoomNights: number;
+            version: number;
+            arAccount: {
+                /** Format: uuid */
+                id: string;
+                code: string;
+            } | null;
+            contactName: string | null;
+            contactPhone: string | null;
+            contactEmail: string | null;
+            notes: string | null;
+            /** @description true = business date sudah melewati cut-off; sisa block tidak lagi ditahan */
+            released: boolean;
+            cancelledAt: string | null;
+            cancelReason: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            blocks: {
+                /** Format: uuid */
+                roomTypeId: string;
+                roomTypeCode: string;
+                /**
+                 * Format: date
+                 * @example 2026-12-24
+                 */
+                date: string;
+                rooms: number;
+                rate: string | null;
+                pickup: number;
+            }[];
+            masterFolio: {
+                /** Format: uuid */
+                id: string;
+                number: string;
+                /** @enum {string} */
+                status: "OPEN" | "CLOSED";
+                balance: string;
+            } | null;
+            /** @description Jumlah reservasi grup per status */
+            reservations: {
+                [key: string]: number;
+            };
+        };
+        RoomingListResult: {
+            created: number;
+            reservations: {
+                /** Format: uuid */
+                id: string;
+                number: string;
+                guestName: string;
+            }[];
+        };
+        ArAccount: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            propertyId: string;
+            code: string;
+            company: {
+                /** Format: uuid */
+                id: string;
+                code: string;
+                name: string;
+                /** @enum {string} */
+                type: "CORPORATE" | "TRAVEL_AGENT" | "GOVERNMENT" | "OTHER";
+            };
+            creditLimit: string | null;
+            termDays: number;
+            creditHold: boolean;
+            billingEmail: string | null;
+            billingAddress: string | null;
+            notes: string | null;
+            isActive: boolean;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** @description Sisa invoice yang belum lunas */
+            outstanding: string;
+            /** @description Bagian outstanding yang sudah lewat jatuh tempo */
+            overdue: string;
+            /** @description Pembayaran yang belum dialokasikan ke invoice */
+            unapplied: string;
+            /** @description outstanding − unapplied */
+            balance: string;
+            /** @description Sisa credit limit; null = tanpa batas */
+            available: string | null;
+            openInvoices: number;
+        };
+        ArStatement: {
+            account: {
+                /** Format: uuid */
+                id: string;
+                code: string;
+                company: {
+                    /** Format: uuid */
+                    id: string;
+                    code: string;
+                    name: string;
+                    /** @enum {string} */
+                    type: "CORPORATE" | "TRAVEL_AGENT" | "GOVERNMENT" | "OTHER";
+                };
+                creditLimit: string | null;
+                termDays: number;
+                billingEmail: string | null;
+                billingAddress: string | null;
+            };
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            from: string;
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            to: string;
+            opening: string;
+            rows: {
+                /**
+                 * Format: date
+                 * @example 2026-12-24
+                 */
+                date: string;
+                /** @enum {string} */
+                kind: "INVOICE" | "PAYMENT" | "PAYMENT_VOID" | "CREDIT_NOTE";
+                number: string;
+                description: string;
+                dueDate: string | null;
+                debit: string;
+                credit: string;
+                balance: string;
+            }[];
+            closing: string;
+        };
+        ArInvoiceList: {
+            items: components["schemas"]["ArInvoiceSummary"][];
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        ArInvoiceSummary: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            account: {
+                /** Format: uuid */
+                id: string;
+                code: string;
+                companyName: string;
+            };
+            folio: {
+                /** Format: uuid */
+                id: string;
+                number: string;
+                name: string;
+            } | null;
+            description: string;
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            invoiceDate: string;
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            dueDate: string;
+            amount: string;
+            settledAmount: string;
+            openAmount: string;
+            /** @enum {string} */
+            status: "OPEN" | "PAID" | "VOID";
+            /** @description 0 bila belum jatuh tempo */
+            daysOverdue: number;
+        };
+        ArInvoice: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            account: {
+                /** Format: uuid */
+                id: string;
+                code: string;
+                companyName: string;
+            };
+            folio: {
+                /** Format: uuid */
+                id: string;
+                number: string;
+                name: string;
+            } | null;
+            description: string;
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            invoiceDate: string;
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            dueDate: string;
+            amount: string;
+            settledAmount: string;
+            openAmount: string;
+            /** @enum {string} */
+            status: "OPEN" | "PAID" | "VOID";
+            /** @description 0 bila belum jatuh tempo */
+            daysOverdue: number;
+            voidedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Tagihan di folio asal (untuk lampiran invoice) */
+            folioLines: {
+                /**
+                 * Format: date
+                 * @example 2026-12-24
+                 */
+                businessDate: string;
+                code: string;
+                description: string;
+                amount: string;
+            }[];
+            settlements: {
+                /** @enum {string} */
+                kind: "PAYMENT" | "CREDIT_NOTE";
+                /** Format: uuid */
+                id: string;
+                number: string;
+                /**
+                 * Format: date
+                 * @example 2026-12-24
+                 */
+                date: string;
+                amount: string;
+                voided: boolean;
+            }[];
+        };
+        ArPaymentList: {
+            items: {
+                /** Format: uuid */
+                id: string;
+                number: string;
+                account: {
+                    /** Format: uuid */
+                    id: string;
+                    code: string;
+                    companyName: string;
+                };
+                /**
+                 * Format: date
+                 * @example 2026-12-24
+                 */
+                paymentDate: string;
+                transactionCode: string;
+                amount: string;
+                allocatedAmount: string;
+                unappliedAmount: string;
+                reference: string | null;
+                note: string | null;
+                /** Format: uuid */
+                journalEntryId: string;
+                voided: boolean;
+                voidDate: string | null;
+                voidReason: string | null;
+                /** Format: date-time */
+                createdAt: string;
+                createdBy: string | null;
+            }[];
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        ArPayment: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            account: {
+                /** Format: uuid */
+                id: string;
+                code: string;
+                companyName: string;
+            };
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            paymentDate: string;
+            transactionCode: string;
+            amount: string;
+            allocatedAmount: string;
+            unappliedAmount: string;
+            reference: string | null;
+            note: string | null;
+            /** Format: uuid */
+            journalEntryId: string;
+            voided: boolean;
+            voidDate: string | null;
+            voidReason: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string | null;
+            allocations: {
+                /** Format: uuid */
+                invoiceId: string;
+                invoiceNumber: string;
+                amount: string;
+                /** Format: date-time */
+                createdAt: string;
+            }[];
+        };
+        ArCreditNote: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            /** Format: uuid */
+            invoiceId: string;
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            noteDate: string;
+            amount: string;
+            reason: string;
+            /** Format: uuid */
+            journalEntryId: string;
+        };
+        ArAging: {
+            /**
+             * Format: date
+             * @description Business date
+             * @example 2026-12-24
+             */
+            asOf: string;
+            rows: {
+                account: {
+                    /** Format: uuid */
+                    id: string;
+                    code: string;
+                    companyName: string;
+                };
+                creditLimit: string | null;
+                /** @description Belum jatuh tempo */
+                current: string;
+                d1to30: string;
+                d31to60: string;
+                d61to90: string;
+                over90: string;
+                outstanding: string;
+                unapplied: string;
+                balance: string;
+            }[];
+            totals: {
+                /** @description Belum jatuh tempo */
+                current: string;
+                d1to30: string;
+                d31to60: string;
+                d61to90: string;
+                over90: string;
+                outstanding: string;
+                unapplied: string;
+                balance: string;
+            };
         };
         LicenseStatus: {
             /** @enum {string} */
@@ -12165,13 +15479,13 @@ export interface components {
          */
         PermissionOutput: {
             /** @enum {string} */
-            feature: "organization" | "property" | "building" | "floor" | "room_type" | "room" | "department" | "cost_center" | "user" | "role" | "device" | "setting" | "audit_log" | "business_date" | "license" | "fiscal_period" | "account" | "journal" | "transaction_code" | "posting_rule" | "tax" | "guest" | "rate_plan" | "reservation" | "stay" | "folio" | "cashier_shift";
+            feature: "organization" | "property" | "building" | "floor" | "room_type" | "room" | "department" | "cost_center" | "user" | "role" | "device" | "setting" | "audit_log" | "business_date" | "license" | "fiscal_period" | "account" | "journal" | "transaction_code" | "posting_rule" | "tax" | "guest" | "rate_plan" | "reservation" | "stay" | "folio" | "cashier_shift" | "company" | "group" | "city_ledger";
             /** @enum {string} */
             action: "create" | "read" | "update" | "delete" | "approve";
         };
         ApprovalLimitOutput: {
             /** @enum {string} */
-            action: "folio.void" | "folio.rebate" | "folio.discount" | "folio.refund" | "rate.override" | "ar.write_off" | "purchase.approve";
+            action: "folio.void" | "folio.rebate" | "folio.discount" | "folio.refund" | "rate.override" | "ar.write_off" | "ar.adjust" | "ar.creditOverride" | "purchase.approve";
             /**
              * @description null = tanpa batas
              * @example 500000.00
