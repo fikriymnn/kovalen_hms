@@ -5,6 +5,9 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 
+# Folder hasil kerja aplikasi asisten (nama berakhiran " outputs")
+/* outputs/
+
 # Secrets — jangan pernah di-commit
 .env
 .env.*
