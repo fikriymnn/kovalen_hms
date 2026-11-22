@@ -12,6 +12,12 @@ import { businessDateRoutes, numberingRoutes, settingsRoutes } from './modules/s
 import { mountAccounting } from './modules/accounting/accounting.routes.js';
 import { taxTypeRoutes } from './modules/tax/tax-types.js';
 import { transactionCodeRoutes } from './modules/tax/transaction-codes.js';
+import { guestRoutes } from './modules/reservations/guests.js';
+import { ratePlanRoutes } from './modules/reservations/rate-plans.js';
+import { availabilityRoutes, reservationRoutes } from './modules/reservations/reservations.routes.js';
+import { folioLineRoutes, folioRoutes } from './modules/front-desk/folios.js';
+import { shiftRoutes } from './modules/front-desk/shifts.js';
+import { stayRoutes } from './modules/front-desk/stays.js';
 import { licenseGuard, roomLimitGuard } from './core/license/license.middleware.js';
 import { LicenseService } from './core/license/license.service.js';
 import { licenseRoutes } from './modules/license/license.routes.js';
@@ -84,6 +90,15 @@ export function apiRoutes(deps: Pick<Dependencies, 'probes' | 'prisma'>, tokens:
 
   router.use('/tax-types', taxTypeRoutes(deps.prisma, tokens, access));
   router.use('/transaction-codes', transactionCodeRoutes(deps.prisma, tokens, access));
+
+  router.use('/guests', guestRoutes(deps.prisma, tokens, access));
+  router.use('/rate-plans', ratePlanRoutes(deps.prisma, tokens, access));
+  router.use('/availability', availabilityRoutes(deps.prisma, tokens, access));
+  router.use('/reservations', reservationRoutes(deps.prisma, tokens, access));
+  router.use('/stays', stayRoutes(deps.prisma, tokens, access));
+  router.use('/folios', folioRoutes(deps.prisma, tokens, access));
+  router.use('/folio-lines', folioLineRoutes(deps.prisma, tokens, access));
+  router.use('/cashier-shifts', shiftRoutes(deps.prisma, tokens, access));
 
   return router;
 }

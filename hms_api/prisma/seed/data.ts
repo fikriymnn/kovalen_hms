@@ -161,7 +161,8 @@ export const TAX_TYPES = [
 type TrxSeed = {
   code: string;
   name: I18n;
-  group: 'ROOM' | 'FNB' | 'OTHER_REVENUE' | 'ALLOWANCE' | 'PAYMENT' | 'DEPOSIT';
+  group: 'ROOM' | 'FNB' | 'OTHER_REVENUE' | 'ALLOWANCE' | 'PAYMENT' | 'DEPOSIT' | 'TRANSFER';
+  isCash?: boolean;
   dept?: string;
   taxes: string[];
   rules: Record<string, [string, string]>;
@@ -180,13 +181,33 @@ export const TRANSACTION_CODES: TrxSeed[] = [
   { code: 'TRP', name: { id: 'Transportasi', en: 'Transportation' }, group: 'OTHER_REVENUE', dept: 'OOD', taxes: [], rules: { BASE: [GL, '4320'] } },
   { code: 'RENT', name: { id: 'Sewa Ruang Usaha (PPN)', en: 'Commercial Space Rental (VAT)' }, group: 'OTHER_REVENUE', dept: 'MISC', taxes: ['PPN'], rules: { BASE: [GL, '4400'], PPN: [GL, '2210'] } },
   { code: 'ALWRM', name: { id: 'Allowance Kamar', en: 'Room Allowance' }, group: 'ALLOWANCE', dept: 'ROOMS', taxes: [], rules: { BASE: ['4190', GL] } },
-  { code: 'CASH', name: { id: 'Pembayaran Tunai', en: 'Cash Payment' }, group: 'PAYMENT', taxes: [], rules: { BASE: ['1100', GL] } },
+  { code: 'CASH', name: { id: 'Pembayaran Tunai', en: 'Cash Payment' }, group: 'PAYMENT', taxes: [], rules: { BASE: ['1100', GL] }, isCash: true },
   { code: 'CARD', name: { id: 'Pembayaran Kartu', en: 'Card Payment' }, group: 'PAYMENT', taxes: [], rules: { BASE: ['1130', GL] } },
   { code: 'QRIS', name: { id: 'Pembayaran QRIS', en: 'QRIS Payment' }, group: 'PAYMENT', taxes: [], rules: { BASE: ['1140', GL] } },
   { code: 'TRF', name: { id: 'Transfer Bank', en: 'Bank Transfer' }, group: 'PAYMENT', taxes: [], rules: { BASE: ['1120', GL] } },
   { code: 'CL', name: { id: 'Transfer ke City Ledger', en: 'Transfer to City Ledger' }, group: 'PAYMENT', taxes: [], rules: { BASE: ['1210', GL] } },
-  { code: 'DEP', name: { id: 'Deposit Tunai', en: 'Cash Deposit' }, group: 'DEPOSIT', taxes: [], rules: { BASE: ['1100', '2110'] } },
+  { code: 'DEP', name: { id: 'Deposit Tunai', en: 'Cash Deposit' }, group: 'DEPOSIT', taxes: [], rules: { BASE: ['1100', '2110'] }, isCash: true },
+  { code: 'DEPTRF', name: { id: 'Deposit Transfer Bank', en: 'Bank Transfer Deposit' }, group: 'DEPOSIT', taxes: [], rules: { BASE: ['1120', '2110'] } },
+  { code: 'DEPCARD', name: { id: 'Deposit Kartu', en: 'Card Deposit' }, group: 'DEPOSIT', taxes: [], rules: { BASE: ['1130', '2110'] } },
+  { code: 'DEPQRIS', name: { id: 'Deposit QRIS', en: 'QRIS Deposit' }, group: 'DEPOSIT', taxes: [], rules: { BASE: ['1140', '2110'] } },
+  { code: 'DEPAPP', name: { id: 'Deposit dipakai', en: 'Deposit applied' }, group: 'TRANSFER', taxes: [], rules: { BASE: ['2110', GL] } },
 ];
+
+/** Batas nilai approval per role (null = tanpa batas). Role lain tidak bisa void sendiri. */
+export const APPROVAL_LIMITS: Record<string, { action: string; maxAmount: string | null }[]> = {
+  OWNER: [
+    { action: 'folio.void', maxAmount: null },
+    { action: 'folio.refund', maxAmount: null },
+  ],
+  GM: [
+    { action: 'folio.void', maxAmount: null },
+    { action: 'folio.refund', maxAmount: null },
+  ],
+  FO_MANAGER: [
+    { action: 'folio.void', maxAmount: '5000000' },
+    { action: 'folio.refund', maxAmount: '5000000' },
+  ],
+};
 
 // ─── Hotel demo ─────────────────────────────────────────────
 export const ROOM_TYPES_HDK01 = [
@@ -203,6 +224,45 @@ export const ROOMS_HDK01: [number, number, number, string][] = [
   [3, 301, 312, 'SUP'],
   [4, 401, 406, 'DLX'],
   [4, 407, 408, 'STE'],
+];
+
+// ─── Rate plan demo ─────────────────────────────────────────
+/** Harga publish per malam, sebelum service & pajak (setting finance.roomRateIncludesTaxAndService = false) */
+export const BASE_PRICES: Record<string, { weekday: number; weekend: number }> = {
+  STD: { weekday: 650_000, weekend: 750_000 },
+  SUP: { weekday: 850_000, weekend: 950_000 },
+  DLX: { weekday: 1_200_000, weekend: 1_350_000 },
+  STE: { weekday: 2_500_000, weekend: 2_800_000 },
+};
+
+export const RATE_PLANS = [
+  {
+    code: 'BAR',
+    name: { id: 'Best Available Rate (Room Only)', en: 'Best Available Rate (Room Only)' },
+    includesBreakfast: false,
+    freeCancelDays: 1,
+    cancelPenalty: 'FIRST_NIGHT' as const,
+    deposit: 'NONE' as const,
+    price: (amount: number) => amount,
+  },
+  {
+    code: 'BB',
+    name: { id: 'Kamar + Sarapan', en: 'Bed & Breakfast' },
+    includesBreakfast: true,
+    freeCancelDays: 1,
+    cancelPenalty: 'FIRST_NIGHT' as const,
+    deposit: 'NONE' as const,
+    price: (amount: number) => amount + 150_000,
+  },
+  {
+    code: 'NRF',
+    name: { id: 'Non-Refundable (Hemat 10%)', en: 'Non-Refundable (Save 10%)' },
+    includesBreakfast: false,
+    freeCancelDays: null,
+    cancelPenalty: 'FULL' as const,
+    deposit: 'FULL' as const,
+    price: (amount: number) => Math.round((amount * 0.9) / 1000) * 1000,
+  },
 ];
 
 export const ROOM_TYPES_HDK02 = ROOM_TYPES_HDK01.slice(0, 2);
@@ -228,16 +288,16 @@ export const ROLES: { code: string; name: I18n; level: number; grants: Permissio
     code: 'FO_MANAGER',
     name: { id: 'Front Office Manager', en: 'Front Office Manager' },
     level: 10,
-    grants: { ...masterRead, room: ['read', 'update', 'approve'], user: READ, audit_log: READ, business_date: READ, setting: READ, transaction_code: READ, tax: READ },
+    grants: { ...masterRead, room: ['read', 'update', 'approve'], user: READ, audit_log: READ, business_date: READ, setting: READ, transaction_code: READ, tax: READ, guest: CRUD, rate_plan: CRU, reservation: ALL, stay: CRU, folio: [...CRU, 'approve'], cashier_shift: [...CRU, 'approve'] },
   },
-  { code: 'RECEPTIONIST', name: { id: 'Resepsionis', en: 'Receptionist' }, level: 20, grants: { ...masterRead, business_date: READ, transaction_code: READ } },
+  { code: 'RECEPTIONIST', name: { id: 'Resepsionis', en: 'Receptionist' }, level: 20, grants: { ...masterRead, business_date: READ, transaction_code: READ, guest: CRU, rate_plan: READ, reservation: CRU, stay: CRU, folio: CRU, cashier_shift: CRU } },
   {
     code: 'NIGHT_AUDITOR',
     name: { id: 'Night Auditor', en: 'Night Auditor' },
     level: 20,
-    grants: { ...masterRead, business_date: ['read', 'update'], journal: READ, audit_log: READ, transaction_code: READ, tax: READ },
+    grants: { ...masterRead, business_date: ['read', 'update'], journal: READ, audit_log: READ, transaction_code: READ, tax: READ, guest: READ, rate_plan: READ, reservation: READ, stay: READ, folio: CRU, cashier_shift: ['read', 'approve'] },
   },
-  { code: 'EXEC_HOUSEKEEPER', name: { id: 'Executive Housekeeper', en: 'Executive Housekeeper' }, level: 10, grants: { ...masterRead, room: ['read', 'update', 'approve'] } },
+  { code: 'EXEC_HOUSEKEEPER', name: { id: 'Executive Housekeeper', en: 'Executive Housekeeper' }, level: 10, grants: { ...masterRead, room: ['read', 'update', 'approve'], reservation: READ, stay: READ } },
   { code: 'ROOM_ATTENDANT', name: { id: 'Room Attendant', en: 'Room Attendant' }, level: 30, grants: { floor: READ, room: ['read', 'update'] } },
   { code: 'ENGINEER', name: { id: 'Teknisi', en: 'Engineer' }, level: 30, grants: { floor: READ, room: READ } },
   { code: 'FNB_MANAGER', name: { id: 'F&B Manager', en: 'F&B Manager' }, level: 10, grants: { property: READ, department: READ, transaction_code: READ, tax: READ } },
@@ -260,13 +320,19 @@ export const ROLES: { code: string; name: I18n; level: number; grants: Permissio
       tax: CRU,
       audit_log: READ,
       business_date: READ,
+      guest: READ,
+      rate_plan: READ,
+      reservation: READ,
+      stay: READ,
+      folio: READ,
+      cashier_shift: ['read', 'approve'],
     },
   },
   {
     code: 'INCOME_AUDITOR',
     name: { id: 'Income Auditor', en: 'Income Auditor' },
     level: 20,
-    grants: { property: READ, account: READ, journal: ['create', 'read'], transaction_code: READ, tax: READ, business_date: READ, audit_log: READ },
+    grants: { property: READ, account: READ, journal: ['create', 'read'], transaction_code: READ, tax: READ, business_date: READ, audit_log: READ, guest: READ, rate_plan: READ, reservation: READ, stay: READ, folio: READ, cashier_shift: ['read', 'approve'] },
   },
   { code: 'HR', name: { id: 'HR', en: 'Human Resources' }, level: 10, grants: { property: READ, department: READ, user: CRU, role: READ } },
 ];

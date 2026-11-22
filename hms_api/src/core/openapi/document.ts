@@ -7,13 +7,19 @@ import { taxTypePaths } from '../../modules/tax/tax-types.js';
 import { transactionCodePaths } from '../../modules/tax/transaction-codes.js';
 import { licensePaths } from '../../modules/license/license.routes.js';
 import { syncPaths } from '../../modules/sync/sync.routes.js';
+import { guestPaths } from '../../modules/reservations/guests.js';
+import { ratePlanPaths } from '../../modules/reservations/rate-plans.js';
+import { reservationPaths } from '../../modules/reservations/reservations.routes.js';
+import { folioPaths } from '../../modules/front-desk/folios.js';
+import { shiftPaths } from '../../modules/front-desk/shifts.js';
+import { stayPaths } from '../../modules/front-desk/stays.js';
 import { healthPaths } from '../../modules/health/health.openapi.js';
 import { rolesPaths } from '../../modules/roles/roles.openapi.js';
 import { usersPaths } from '../../modules/users/users.openapi.js';
 import { APP_VERSION } from '../../version.js';
 
 /** Daftar path per modul. Modul baru menambahkan path-nya di sini. */
-const modulePaths: ZodOpenApiPathsObject[] = [healthPaths, authPaths, rolesPaths, usersPaths, masterDataPaths, settingsPaths, accountingPaths, taxTypePaths, transactionCodePaths, licensePaths, syncPaths];
+const modulePaths: ZodOpenApiPathsObject[] = [healthPaths, authPaths, rolesPaths, usersPaths, masterDataPaths, settingsPaths, accountingPaths, taxTypePaths, transactionCodePaths, guestPaths, ratePlanPaths, reservationPaths, stayPaths, folioPaths, shiftPaths, licensePaths, syncPaths];
 
 export function buildOpenApiDocument() {
   return createDocument({

@@ -8,9 +8,10 @@ export type LicenseStatus = Schemas['LicenseStatus'];
 /** Header hotel aktif (wajib di kontrak API) */
 export const ph = (propertyId: string) => ({ 'X-Property-Id': propertyId });
 
-export const useRooms = (propertyId: string, includeInactive = false) =>
+export const useRooms = (propertyId: string, includeInactive = false, enabled = true) =>
   useQuery({
     queryKey: ['rooms', propertyId, { includeInactive }],
+    enabled,
     queryFn: async () => unwrap(await api.GET('/api/v1/rooms', { params: { header: ph(propertyId), query: { includeInactive: String(includeInactive) } } })),
   });
 

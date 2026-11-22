@@ -68,6 +68,22 @@ export const SETTINGS = {
     schema: z.boolean(),
     default: true,
   }),
+  weekendNights: def({
+    key: 'reservation.weekendNights',
+    group: 'reservation',
+    label: { id: 'Malam akhir pekan (harga weekend)', en: 'Weekend nights (weekend rate)' },
+    description: { id: '0 = Minggu … 6 = Sabtu. Default Jumat & Sabtu malam', en: '0 = Sunday … 6 = Saturday. Default Friday & Saturday nights' },
+    schema: z.array(z.number().int().min(0).max(6)).max(7),
+    default: [5, 6] as number[],
+  }),
+  overbookingLimit: def({
+    key: 'reservation.overbookingLimit',
+    group: 'reservation',
+    label: { id: 'Batas overbooking per tipe kamar per malam', en: 'Overbooking limit per room type per night' },
+    description: { id: '0 = tidak boleh melebihi jumlah kamar', en: '0 = never exceed room count' },
+    schema: z.number().int().min(0).max(50),
+    default: 0,
+  }),
   nightAuditTime: def({
     key: 'nightAudit.scheduledTime',
     group: 'nightAudit',

@@ -11,6 +11,14 @@ import { LoginPage } from './pages/LoginPage';
 import { RoomRackPage } from './pages/RoomRackPage';
 import { RoomsPage } from './pages/RoomsPage';
 import { SelectPropertyPage } from './pages/SelectPropertyPage';
+import { AvailabilityPage } from './pages/reservations/AvailabilityPage';
+import { RatePlansPage } from './pages/reservations/RatePlansPage';
+import { ReservationDetailPage } from './pages/reservations/ReservationDetailPage';
+import { EditReservationPage, NewReservationPage, WalkInPage } from './pages/reservations/ReservationFormPage';
+import { CashierPage } from './pages/frontdesk/CashierPage';
+import { FrontDeskPage } from './pages/frontdesk/FrontDeskPage';
+import { StayPage } from './pages/frontdesk/StayPage';
+import { ReservationsPage } from './pages/reservations/ReservationsPage';
 
 function Loading() {
   const { t } = useTranslation();
@@ -62,12 +70,45 @@ const propertyIndexRoute = createRoute({ getParentRoute: () => propertyRoute, pa
 const rackRoute = createRoute({ getParentRoute: () => propertyRoute, path: '/rack', component: RoomRackPage });
 const roomsRoute = createRoute({ getParentRoute: () => propertyRoute, path: '/rooms', component: RoomsPage });
 const appearanceRoute = createRoute({ getParentRoute: () => propertyRoute, path: '/appearance', component: AppearancePage });
+const reservationsRoute = createRoute({ getParentRoute: () => propertyRoute, path: '/reservations', component: ReservationsPage });
+const newReservationRoute = createRoute({
+  getParentRoute: () => propertyRoute,
+  path: '/reservations/new',
+  component: NewReservationPage,
+  validateSearch: (s: Record<string, unknown>): { arrival?: string; roomTypeId?: string } => ({
+    ...(typeof s.arrival === 'string' ? { arrival: s.arrival } : {}),
+    ...(typeof s.roomTypeId === 'string' ? { roomTypeId: s.roomTypeId } : {}),
+  }),
+});
+const reservationRoute = createRoute({ getParentRoute: () => propertyRoute, path: '/reservations/$id', component: ReservationDetailPage });
+const editReservationRoute = createRoute({ getParentRoute: () => propertyRoute, path: '/reservations/$id/edit', component: EditReservationPage });
+const availabilityRoute = createRoute({ getParentRoute: () => propertyRoute, path: '/availability', component: AvailabilityPage });
+const stayRoute = createRoute({ getParentRoute: () => propertyRoute, path: '/reservations/$id/rooms/$lineId', component: StayPage });
+const frontDeskRoute = createRoute({ getParentRoute: () => propertyRoute, path: '/front-desk', component: FrontDeskPage });
+const walkInRoute = createRoute({ getParentRoute: () => propertyRoute, path: '/walk-in', component: WalkInPage });
+const cashierRoute = createRoute({ getParentRoute: () => propertyRoute, path: '/cashier', component: CashierPage });
+const ratePlansRoute = createRoute({ getParentRoute: () => propertyRoute, path: '/rate-plans', component: RatePlansPage });
 
 const routeTree = rootRoute.addChildren([
   loginRoute,
   changePasswordRoute,
   homeRoute,
-  propertyRoute.addChildren([propertyIndexRoute, rackRoute, roomsRoute, appearanceRoute]),
+  propertyRoute.addChildren([
+    propertyIndexRoute,
+    rackRoute,
+    roomsRoute,
+    appearanceRoute,
+    reservationsRoute,
+    newReservationRoute,
+    reservationRoute,
+    editReservationRoute,
+    availabilityRoute,
+    ratePlansRoute,
+    stayRoute,
+    frontDeskRoute,
+    walkInRoute,
+    cashierRoute,
+  ]),
 ]);
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent' });

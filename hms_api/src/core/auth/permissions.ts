@@ -30,6 +30,13 @@ export const FEATURES = [
   'transaction_code',
   'posting_rule',
   'tax',
+  // front office
+  'guest',
+  'rate_plan',
+  'reservation',
+  'stay',
+  'folio',
+  'cashier_shift',
 ] as const;
 export type Feature = (typeof FEATURES)[number];
 
@@ -71,6 +78,12 @@ export const FEATURE_LABELS: Record<Feature, I18n> = {
   transaction_code: { id: 'Kode Transaksi', en: 'Transaction Code' },
   posting_rule: { id: 'Aturan Posting', en: 'Posting Rule' },
   tax: { id: 'Pajak', en: 'Tax' },
+  guest: { id: 'Profil Tamu', en: 'Guest Profile' },
+  rate_plan: { id: 'Rate Plan', en: 'Rate Plan' },
+  reservation: { id: 'Reservasi', en: 'Reservation' },
+  stay: { id: 'Check-in / Check-out', en: 'Check-in / Check-out' },
+  folio: { id: 'Folio & Pembayaran', en: 'Folio & Payments' },
+  cashier_shift: { id: 'Shift Kasir', en: 'Cashier Shift' },
 };
 
 export const ACTION_LABELS: Record<Action, I18n> = {

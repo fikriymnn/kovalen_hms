@@ -218,6 +218,66 @@ Di kode: `postTransaction(tx, { propertyId, code: 'RM', amount, date, descriptio
 
 COA seed bertingkat: akun header (tidak bisa diposting) `1` Aset → `11` Kas & Setara Kas → `1100` Kas Front Office, dan seterusnya.
 
+### Reservasi (Fase 1)
+
+| Endpoint | Izin | Keterangan |
+|---|---|---|
+| `/api/v1/guests` | `guest:*` | Profil tamu tingkat organisasi; `?q=` cari nama/telepon/email/identitas |
+| `GET /api/v1/guests/duplicates` | `guest:read` | Cek profil ganda `?phone=&email=&idNumber=` |
+| `/api/v1/rate-plans` | `rate_plan:*` | Rate plan (CRUD standar) + kebijakan batal & deposit |
+| `PUT /api/v1/rate-plans/{id}/prices` | `rate_plan:update` | Harga dasar per tipe kamar: hari kerja, akhir pekan, extra adult/child |
+| `GET/PUT /api/v1/rate-plans/{id}/days` | `rate_plan:read/update` | Harga khusus, stop sell, min stay per rentang tanggal |
+| `GET /api/v1/availability?from&to` | `reservation:read` | Kamar tersedia per tipe per malam (maks 62 malam) |
+| `POST /api/v1/reservations/quote` | `reservation:read` | Hitung harga + service + pajak + deposit tanpa menyimpan |
+| `/api/v1/reservations` | `reservation:create/read/update` | Daftar (filter `status`, `arrivalFrom/To`, `stayDate`, `q`), detail, buat, ubah |
+| `POST /api/v1/reservations/{id}/confirm` | `reservation:update` | TENTATIVE → CONFIRMED |
+| `GET /api/v1/reservations/{id}/cancel-preview` | `reservation:read` | Denda bila dibatalkan sekarang |
+| `POST /api/v1/reservations/{id}/cancel` | `reservation:update` | Batal; `waivePenalty` butuh `reservation:approve` |
+| `PUT /api/v1/reservations/{id}/rooms/{lineId}/room` | `reservation:update` | Assign / lepas kamar |
+| `POST /api/v1/reservations/{id}/deposits` | `reservation:update` | Terima deposit (jurnal otomatis), status → GUARANTEED |
+| `GET /api/v1/reservations/{id}/history` | `reservation:read` | Riwayat perubahan dari audit log |
+
+Aturan:
+
+- Harga per malam dikunci saat disimpan (`reservation_nights`); perubahan harga rate plan tidak mengubah reservasi yang sudah ada
+- Malam akhir pekan dari setting `reservation.weekendNights` (default Jumat & Sabtu). Extra adult dihitung di atas `baseOccupancy` tipe kamar
+- Ditolak bila: kedatangan sebelum business date, lebih dari 90 malam, melebihi okupansi tipe kamar, ada malam stop sell, kurang dari min stay, atau rate plan belum punya harga untuk tipe itu
+- Harga manual per malam butuh izin `reservation:approve`
+- Overbooking: kunci per tipe kamar + cek per malam di dalam transaksi. Batas tambahan dari setting `reservation.overbookingLimit` (default 0)
+- Kamar dobel dijaga database (exclusion constraint): satu kamar tidak bisa dipakai dua reservasi aktif pada malam yang tumpang tindih
+- Denda batal: gratis bila dibatalkan minimal `freeCancelDays` hari sebelum kedatangan; selain itu `FIRST_NIGHT`, `PERCENT` atau `FULL` (termasuk pajak). Denda dicatat di reservasi; penagihannya lewat folio (langkah 1.2)
+- Deposit tidak bisa diubah atau dihapus (dijaga database); koreksi lewat refund di modul kasir
+
+Seed demo: rate plan `BAR` (room only), `BB` (+ sarapan Rp 150.000) dan `NRF` (BAR −10%, non-refundable, deposit penuh), serta kode deposit `DEP`, `DEPTRF`, `DEPCARD`, `DEPQRIS`.
+
+### Front desk: check-in, folio, kasir (Fase 1)
+
+| Endpoint | Izin | Keterangan |
+|---|---|---|
+| `POST /api/v1/reservations/{id}/check-in` | `stay:create` | Check-in kamar yang sudah di-assign; bisa sekaligus melengkapi identitas tamu |
+| `POST /api/v1/stays/walk-in` | `stay:create` + `reservation:create` | Reservasi + check-in sekaligus |
+| `GET /api/v1/stays?view=in_house\|arrivals\|departures` | `stay:read` | Kamar menginap / datang / keluar hari ini, dengan saldo folio |
+| `POST /api/v1/stays/{id}/check-out` | `stay:update` | Semua folio kamar harus saldo nol |
+| `POST /api/v1/stays/{id}/move` | `stay:update` | Pindah kamar (kamar lama → kosong kotor) |
+| `POST /api/v1/stays/{id}/departure` | `stay:update` | Perpanjang / persingkat |
+| `POST /api/v1/stays/room-charges` | `business_date:update` | Posting room charge business date (sementara manual; nanti oleh night audit) |
+| `/api/v1/folios` | `folio:read/create` | Daftar folio reservasi, detail, folio tambahan |
+| `POST /api/v1/folios/{id}/charges` | `folio:create` | Tagihan (ROOM, FNB, OTHER_REVENUE, PAID_OUT) + jurnal otomatis |
+| `POST /api/v1/folios/{id}/payments` | `folio:create` | Pembayaran (grup PAYMENT, termasuk city ledger `CL`) |
+| `POST /api/v1/folios/{id}/refunds` | `folio:update` | Refund saldo kredit (kelebihan bayar / sisa deposit), dibatasi approval limit `folio.refund` |
+| `POST /api/v1/folio-lines/{id}/void` | `folio:update` | Void di business date yang sama, dibatasi approval limit `folio.void` |
+| `POST /api/v1/folio-lines/{id}/transfer` | `folio:update` | Pindah tagihan ke folio lain |
+| `/api/v1/cashier-shifts` | `cashier_shift:*` | Buka/tutup shift, rekap per metode bayar, selisih kas |
+
+Aturan:
+
+- Check-in: hanya di hari kedatangan, kamar wajib siap (VC/INS), identitas wajib bila `frontOffice.requireGuestIdOnCheckIn`. Tiap kamar mendapat folio; deposit reservasi dipindah ke folio pertama dengan kode `DEPAPP` (Dr Deposit Tamu / Cr Guest Ledger)
+- Pembayaran dan deposit wajib dalam shift kasir yang terbuka (setting `finance.cashierShiftRequired`, default aktif). Uang tunai seharusnya = modal awal + pembayaran kode bertanda `isCash`
+- Baris folio append-only (dijaga database). Void membuat baris + jurnal pembalik; setelah night audit koreksi lewat adjustment
+- Batas void dan refund per role (approval limit `folio.void`, `folio.refund`): Owner & GM tanpa batas, FO Manager Rp 5.000.000, role lain tidak bisa sampai diberi batas di menu Role
+- Check-out: semua folio saldo nol (sisa tagihan perusahaan dibayar dengan kode `CL`), folio ditutup dengan nomor invoice, kamar menjadi kosong kotor. Keluar lebih awal: malam sisa dilepas
+- Folio tertutup tidak bisa dibuka atau diberi baris baru, dan folio hanya bisa ditutup bila saldonya nol (dijaga database)
+
 ### Lisensi
 
 | Endpoint | Izin | Keterangan |

@@ -1,7 +1,7 @@
 /**
  * Seed hotel demo Kovalen HMS.
  *  - Organisasi KDG dengan 2 properti: HDK01 (40 kamar) dan HDK02 (10 kamar)
- *  - Departemen USALI, COA, pajak, kode transaksi + aturan posting per properti
+ *  - Departemen USALI, COA, pajak, kode transaksi + aturan posting, rate plan (BAR/BB/NRF) per properti
  *  - 15 role default + user `owner` (wajib ganti password saat login pertama)
  *
  * Aman dijalankan ulang: jika organisasi KDG sudah ada, seed dilewati.
@@ -17,9 +17,12 @@ import { DEV_LICENSE_PRIVATE_KEY, DEV_LICENSE_PUBLIC_KEY, LICENSE_MODULES, priva
 import { addDays } from '../../src/core/time/date.js';
 import {
   ACCOUNTS,
+  APPROVAL_LIMITS,
   DEPARTMENTS,
   HEADER_ACCOUNTS,
   parentCodeOf,
+  BASE_PRICES,
+  RATE_PLANS,
   ROLES,
   ROOM_TYPES_HDK01,
   ROOM_TYPES_HDK02,
@@ -187,15 +190,19 @@ async function seedProperty(
   }
 
   // Kode transaksi + aturan posting
+  const trxIds = new Map<string, string>();
   for (const [index, trx] of TRANSACTION_CODES.entries()) {
     const departmentId = trx.dept ? departmentIds.get(trx.dept)! : null;
+    const trxId = newId();
+    trxIds.set(trx.code, trxId);
     await tx.transactionCode.create({
       data: {
-        id: newId(),
+        id: trxId,
         propertyId,
         code: trx.code,
         name: trx.name,
         group: trx.group,
+        isCash: trx.isCash ?? false,
         departmentId,
         sortOrder: index,
         taxes: { create: trx.taxes.map((code) => ({ taxTypeId: taxTypeIds.get(code)! })) },
@@ -206,6 +213,32 @@ async function seedProperty(
             debitAccountId: accountIds.get(debit)!,
             creditAccountId: accountIds.get(credit)!,
             departmentId,
+          })),
+        },
+      },
+    });
+  }
+
+  // Rate plan demo: harga per tipe kamar, hari kerja dan akhir pekan
+  for (const [index, plan] of RATE_PLANS.entries()) {
+    await tx.ratePlan.create({
+      data: {
+        id: newId(),
+        propertyId,
+        code: plan.code,
+        name: plan.name,
+        transactionCodeId: trxIds.get('RM')!,
+        includesBreakfast: plan.includesBreakfast,
+        freeCancelDays: plan.freeCancelDays,
+        cancelPenalty: plan.cancelPenalty,
+        deposit: plan.deposit,
+        sortOrder: index,
+        prices: {
+          create: input.roomTypes.map((rt) => ({
+            roomTypeId: roomTypeIds.get(rt.code)!,
+            weekdayAmount: String(plan.price(BASE_PRICES[rt.code]!.weekday)),
+            weekendAmount: String(plan.price(BASE_PRICES[rt.code]!.weekend)),
+            extraAdultAmount: '200000',
           })),
         },
       },
@@ -269,6 +302,7 @@ async function main(): Promise<void> {
                   (actions ?? []).map((action) => ({ feature, action })),
                 ),
               },
+              approvalLimits: { create: (APPROVAL_LIMITS[role.code] ?? []).map((l) => ({ id: newId(), ...l })) },
             },
           });
         }

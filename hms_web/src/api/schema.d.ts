@@ -6222,6 +6222,3327 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/guests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cari profil tamu
+         * @description Profil tamu berlaku untuk seluruh organisasi (semua hotel dalam grup). Butuh izin `guest:read`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Cari nama, telepon, email atau nomor identitas */
+                    q?: string;
+                    includeInactive?: string;
+                    limit?: number;
+                };
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Daftar */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Guest"][];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Tambah profil tamu
+         * @description Cek dulu `GET /guests/duplicates` agar tidak ada profil ganda. Butuh izin `guest:create`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CreateGuestRequest"];
+                };
+            };
+            responses: {
+                /** @description Dibuat */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Guest"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/guests/duplicates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cek profil ganda
+         * @description Profil aktif dengan telepon, email atau nomor identitas yang sama.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    phone?: string;
+                    email?: string;
+                    idNumber?: string;
+                    excludeId?: string;
+                };
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Kemungkinan duplikat */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["GuestDuplicate"][];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/guests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detail profil tamu */
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Detail */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Guest"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description NOT_FOUND */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Ubah / nonaktifkan profil tamu
+         * @description Butuh izin `guest:update` dan `version` terakhir.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateGuestRequest"];
+                };
+            };
+            responses: {
+                /** @description Diubah */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Guest"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description VERSION_CONFLICT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/rate-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Daftar rate plan
+         * @description Hanya data hotel aktif. Butuh izin `rate_plan:read`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description true = ikut tampilkan data nonaktif */
+                    includeInactive?: string;
+                };
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Daftar */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RatePlan"][];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Tambah rate plan
+         * @description Butuh izin `rate_plan:create`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CreateRatePlanRequest"];
+                };
+            };
+            responses: {
+                /** @description Dibuat */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RatePlan"];
+                    };
+                };
+                /** @description VALIDATION_FAILED, INVALID_REFERENCE atau PROPERTY_REQUIRED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description DUPLICATE_VALUE */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rate-plans/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detail rate plan */
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Detail */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RatePlan"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description NOT_FOUND */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Ubah / nonaktifkan rate plan
+         * @description Butuh izin `rate_plan:update` dan `version` terakhir. Tidak ada hapus: kirim `isActive: false`.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateRatePlanRequest"];
+                };
+            };
+            responses: {
+                /** @description Diubah */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RatePlan"];
+                    };
+                };
+                /** @description VALIDATION_FAILED, INVALID_REFERENCE atau PROPERTY_REQUIRED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description NOT_FOUND */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description VERSION_CONFLICT atau DUPLICATE_VALUE */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/rate-plans/{id}/prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Atur harga dasar per tipe kamar
+         * @description Ganti seluruh harga. Tipe kamar tanpa harga tidak bisa dijual dengan rate plan ini. Butuh izin `rate_plan:update`.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["PutRatePlanPricesRequest"];
+                };
+            };
+            responses: {
+                /** @description Rate plan */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RatePlan"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description VERSION_CONFLICT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rate-plans/{id}/days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kalender harga khusus
+         * @description Hanya tanggal yang berbeda dari harga dasar. Maksimal 400 hari.
+         */
+        get: {
+            parameters: {
+                query: {
+                    from: string;
+                    to: string;
+                    roomTypeId?: string;
+                };
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Hari khusus */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RateDay"][];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        /**
+         * Ubah harga / stop sell / min stay untuk rentang tanggal
+         * @description Berlaku untuk tipe kamar terpilih pada rentang `from`–`to` (inklusif), bisa dibatasi ke hari tertentu (`weekdays`). Kirim `amount: null` untuk kembali ke harga dasar. Tidak boleh sebelum business date. Butuh izin `rate_plan:update`.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["PutRateDaysRequest"];
+                };
+            };
+            responses: {
+                /** @description Jumlah hari diubah */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            updated: number;
+                        };
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description VERSION_CONFLICT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ketersediaan kamar per tipe per malam
+         * @description `available` = kamar aktif − kamar terpesan (TENTATIVE, CONFIRMED, GUARANTEED, CHECKED_IN). Maksimal 62 malam. Butuh izin `reservation:read`.
+         */
+        get: {
+            parameters: {
+                query: {
+                    from: string;
+                    /** @description Tanggal check-out (eksklusif). Maksimal 62 malam */
+                    to: string;
+                };
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Ketersediaan */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Availability"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reservations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar reservasi */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Pisahkan dengan koma, misal CONFIRMED,GUARANTEED */
+                    status?: string;
+                    arrivalFrom?: string;
+                    arrivalTo?: string;
+                    /** @description Reservasi yang menginap pada malam ini */
+                    stayDate?: string;
+                    /** @description Nomor reservasi, nama tamu, telepon atau nomor OTA */
+                    q?: string;
+                    limit?: number;
+                    offset?: number;
+                };
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Daftar */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReservationList"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Buat reservasi
+         * @description Satu reservasi bisa berisi beberapa kamar. Harga per malam dikunci saat disimpan. Ketersediaan dicek per malam dengan kunci per tipe kamar, sehingga dua staf yang menyimpan bersamaan tidak bisa overbooking. Harga manual (`rooms[].nights`) butuh izin `reservation:approve`. Butuh izin `reservation:create`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CreateReservationRequest"];
+                };
+            };
+            responses: {
+                /** @description Reservasi */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Reservation"];
+                    };
+                };
+                /** @description STAY_DATES_INVALID, ARRIVAL_BEFORE_BUSINESS_DATE, STAY_TOO_LONG, OCCUPANCY_EXCEEDED, ROOM_TYPE_MISMATCH, RATE_OVERRIDE_NIGHTS, INVALID_REFERENCE */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description NO_AVAILABILITY, ROOM_ALREADY_BOOKED, ROOM_OUT_OF_ORDER, RATE_CLOSED, MIN_STAY_NOT_MET, RATE_NOT_AVAILABLE, DUPLICATE_VALUE, VERSION_CONFLICT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reservations/quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hitung harga (tanpa menyimpan)
+         * @description Harga per malam, service & pajak, total dan deposit yang diminta. Tidak mengecek ketersediaan.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ReservationQuoteRequest"];
+                };
+            };
+            responses: {
+                /** @description Rincian harga */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReservationQuote"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reservations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detail reservasi */
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Reservasi */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Reservation"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description NOT_FOUND */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Ubah reservasi
+         * @description Hanya status TENTATIVE, CONFIRMED atau GUARANTEED. Bila `rooms` dikirim, seluruh kamar diganti dan harga dihitung ulang.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateReservationRequest"];
+                };
+            };
+            responses: {
+                /** @description Reservasi */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Reservation"];
+                    };
+                };
+                /** @description STAY_DATES_INVALID, ARRIVAL_BEFORE_BUSINESS_DATE, STAY_TOO_LONG, OCCUPANCY_EXCEEDED, ROOM_TYPE_MISMATCH, RATE_OVERRIDE_NIGHTS, INVALID_REFERENCE */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description RESERVATION_STATUS_INVALID, NO_AVAILABILITY, ROOM_ALREADY_BOOKED, ROOM_OUT_OF_ORDER, RATE_CLOSED, MIN_STAY_NOT_MET, RATE_NOT_AVAILABLE, DUPLICATE_VALUE, VERSION_CONFLICT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/reservations/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Riwayat perubahan */
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Riwayat */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReservationHistory"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reservations/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Konfirmasi reservasi tentative */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["VersionRequest"];
+                };
+            };
+            responses: {
+                /** @description Reservasi */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Reservation"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description RESERVATION_STATUS_INVALID, VERSION_CONFLICT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reservations/{id}/cancel-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Denda pembatalan bila dibatalkan sekarang */
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Denda */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            penalty: string;
+                            deposit: string;
+                        };
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reservations/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Batalkan reservasi
+         * @description Denda dihitung dari kebijakan rate plan dan business date, lalu dicatat di reservasi (ditagihkan lewat folio di modul kasir). `waivePenalty` butuh izin `reservation:approve`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CancelReservationRequest"];
+                };
+            };
+            responses: {
+                /** @description Reservasi */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Reservation"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description RESERVATION_STATUS_INVALID, VERSION_CONFLICT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reservations/{id}/rooms/{lineId}/room": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Assign / lepas kamar
+         * @description Kamar harus satu tipe, aktif, dan tidak dipakai reservasi lain pada malam yang sama (dijaga database).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                    lineId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["AssignRoomRequest"];
+                };
+            };
+            responses: {
+                /** @description Reservasi */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Reservation"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description ROOM_ALREADY_BOOKED, ROOM_OUT_OF_ORDER, VERSION_CONFLICT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reservations/{id}/deposits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Terima deposit
+         * @description Jurnal otomatis lewat posting rule transaction code grup DEPOSIT (misal Dr Bank / Cr Deposit Tamu). Reservasi menjadi GUARANTEED. Deposit tidak bisa diubah atau dihapus.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ReservationDepositRequest"];
+                };
+            };
+            responses: {
+                /** @description Reservasi */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Reservation"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description RESERVATION_STATUS_INVALID, SHIFT_REQUIRED, PERIOD_NOT_OPEN, VERSION_CONFLICT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * In-house, kedatangan, keberangkatan
+         * @description `in_house` = sedang menginap; `arrivals` = belum check-in dan seharusnya datang hari ini; `departures` = seharusnya check-out hari ini (atau lewat).
+         */
+        get: {
+            parameters: {
+                query?: {
+                    view?: "in_house" | "arrivals" | "departures";
+                };
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Kamar */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Stay"][];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reservations/{id}/check-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check-in reservasi
+         * @description Kamar wajib sudah di-assign dan siap (VC/INS). Tiap kamar mendapat folio; deposit dipindah ke folio pertama. Identitas tamu wajib bila setting `frontOffice.requireGuestIdOnCheckIn` aktif. Butuh izin `stay:create`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CheckInRequest"];
+                };
+            };
+            responses: {
+                /** @description Reservasi */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Reservation"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description ARRIVAL_NOT_TODAY, ROOM_NOT_ASSIGNED, ROOM_NOT_READY, GUEST_ID_REQUIRED, RESERVATION_STATUS_INVALID, VERSION_CONFLICT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stays/walk-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Walk-in (reservasi + check-in sekaligus)
+         * @description Setiap kamar wajib dipilih (`roomId`) dan tiba hari ini. Butuh izin `stay:create` dan `reservation:create`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["WalkInRequest"];
+                };
+            };
+            responses: {
+                /** @description Reservasi */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Reservation"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description ROOM_NOT_READY, NO_AVAILABILITY, GUEST_ID_REQUIRED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stays/{id}/check-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check-out kamar
+         * @description Semua folio kamar harus bersaldo nol; folio ditutup dengan nomor invoice dan kamar menjadi kosong kotor. Keluar lebih awal: malam sisa dilepas.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CheckOutRequest"];
+                };
+            };
+            responses: {
+                /** @description Reservasi */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Reservation"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description FOLIO_BALANCE_NOT_ZERO, STAY_NOT_IN_HOUSE, VERSION_CONFLICT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stays/{id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pindah kamar
+         * @description Kamar baru harus siap. Kamar lama menjadi kosong kotor. Harga tidak berubah.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["MoveRoomRequest"];
+                };
+            };
+            responses: {
+                /** @description Reservasi */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Reservation"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description ROOM_NOT_READY, ROOM_ALREADY_BOOKED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stays/{id}/departure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Perpanjang / persingkat menginap
+         * @description Perpanjang: cek ketersediaan dan harga malam tambahan dari rate plan. Persingkat: malam yang sudah diposting tidak bisa dilepas.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ChangeDepartureRequest"];
+                };
+            };
+            responses: {
+                /** @description Reservasi */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Reservation"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description NO_AVAILABILITY, ROOM_ALREADY_BOOKED, NIGHT_ALREADY_POSTED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stays/room-charges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Posting room charge malam ini
+         * @description Harga kamar business date diposting ke folio pertama tiap kamar in-house. Aman diulang. Nanti dijalankan otomatis oleh night audit. Butuh izin `business_date:update`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Hasil */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoomChargeResult"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/folios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar folio reservasi / kamar */
+        get: {
+            parameters: {
+                query?: {
+                    reservationId?: string;
+                    reservationRoomId?: string;
+                    status?: "OPEN" | "CLOSED";
+                };
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Folio */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FolioList"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Tambah folio untuk kamar in-house
+         * @description Folio tambahan, misal tagihan perusahaan terpisah dari tagihan pribadi tamu. Butuh izin `folio:create`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CreateFolioRequest"];
+                };
+            };
+            responses: {
+                /** @description Folio */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Folio"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description STAY_NOT_IN_HOUSE */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/folios/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detail folio */
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Folio */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Folio"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description NOT_FOUND */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/folios/{id}/charges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Posting tagihan
+         * @description Transaction code grup ROOM, FNB, OTHER_REVENUE atau PAID_OUT. Service & pajak dihitung otomatis dan jurnal dibuat. Butuh izin `folio:create`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["FolioChargeRequest"];
+                };
+            };
+            responses: {
+                /** @description Folio */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Folio"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description FOLIO_CLOSED, PERIOD_NOT_OPEN */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/folios/{id}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Terima pembayaran
+         * @description Transaction code grup PAYMENT (tunai, kartu, QRIS, transfer, city ledger). Tercatat di shift kasir Anda. Butuh izin `folio:create`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["FolioPaymentRequest"];
+                };
+            };
+            responses: {
+                /** @description Folio */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Folio"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description FOLIO_CLOSED, SHIFT_REQUIRED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/folios/{id}/refunds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refund saldo kredit ke tamu
+         * @description Untuk kelebihan bayar atau sisa deposit (saldo folio minus). Tidak boleh melebihi saldo kredit. Dibatasi approval limit `folio.refund` role Anda dan tercatat di shift kasir. Butuh izin `folio:update`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["FolioRefundRequest"];
+                };
+            };
+            responses: {
+                /** @description Folio */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Folio"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description REFUND_LIMIT_EXCEEDED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description REFUND_EXCEEDS_CREDIT, SHIFT_REQUIRED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/folio-lines/{id}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Void baris folio
+         * @description Membuat baris + jurnal pembalik. Hanya di business date yang sama (setelah night audit gunakan adjustment). Nilai dibatasi approval limit `folio.void` role Anda. Butuh izin `folio:update`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["VoidFolioLineRequest"];
+                };
+            };
+            responses: {
+                /** @description Folio */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Folio"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description VOID_LIMIT_EXCEEDED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description VOID_NOT_ALLOWED, VOID_PAST_DATE, FOLIO_CLOSED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/folio-lines/{id}/transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pindahkan tagihan ke folio lain */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["TransferFolioLineRequest"];
+                };
+            };
+            responses: {
+                /** @description Folio */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Folio"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description TRANSFER_NOT_ALLOWED, FOLIO_CLOSED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cashier-shifts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Daftar shift kasir
+         * @description Shift pada business date (default hari ini) dan semua shift yang masih terbuka. Tanpa `cashier_shift:approve` hanya shift sendiri.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    businessDate?: string;
+                    mine?: string;
+                };
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Shift */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CashierShift"][];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Buka shift */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["OpenShiftRequest"];
+                };
+            };
+            responses: {
+                /** @description Shift */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CashierShift"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description SHIFT_ALREADY_OPEN */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cashier-shifts/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Shift saya yang sedang terbuka */
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Shift atau null */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            shift: components["schemas"]["CashierShift"] | null;
+                        };
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cashier-shifts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detail & rekap shift */
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Shift */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CashierShift"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cashier-shifts/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tutup shift
+         * @description Isi uang tunai hasil hitung; selisih dengan uang tunai seharusnya dicatat. Menutup shift orang lain butuh `cashier_shift:approve`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CloseShiftRequest"];
+                };
+            };
+            responses: {
+                /** @description Shift */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CashierShift"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description SHIFT_CLOSED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/license/status": {
         parameters: {
             query?: never;
@@ -6520,7 +9841,7 @@ export interface components {
          */
         Permission: {
             /** @enum {string} */
-            feature: "organization" | "property" | "building" | "floor" | "room_type" | "room" | "department" | "cost_center" | "user" | "role" | "device" | "setting" | "audit_log" | "business_date" | "license" | "fiscal_period" | "account" | "journal" | "transaction_code" | "posting_rule" | "tax";
+            feature: "organization" | "property" | "building" | "floor" | "room_type" | "room" | "department" | "cost_center" | "user" | "role" | "device" | "setting" | "audit_log" | "business_date" | "license" | "fiscal_period" | "account" | "journal" | "transaction_code" | "posting_rule" | "tax" | "guest" | "rate_plan" | "reservation" | "stay" | "folio" | "cashier_shift";
             /** @enum {string} */
             action: "create" | "read" | "update" | "delete" | "approve";
         };
@@ -7074,6 +10395,368 @@ export interface components {
              * @example 2027-01-01
              */
             date?: string;
+        };
+        CreateGuestRequest: {
+            /** @example Budi Santoso */
+            fullName: string;
+            title?: ("MR" | "MRS" | "MS" | "DR" | "PROF") | null;
+            email?: string | null;
+            phone?: string | null;
+            idType?: ("KTP" | "PASSPORT" | "SIM" | "KITAS" | "OTHER") | null;
+            idNumber?: string | null;
+            nationality?: string | null;
+            birthDate?: string | null;
+            address?: string | null;
+            city?: string | null;
+            notes?: string | null;
+            isVip?: boolean;
+        };
+        UpdateGuestRequest: {
+            /** @description Nilai `version` terakhir yang Anda baca */
+            version: number;
+            /** @description false = nonaktifkan (tidak ada hapus permanen) */
+            isActive?: boolean;
+            /** @example Budi Santoso */
+            fullName?: string;
+            title?: ("MR" | "MRS" | "MS" | "DR" | "PROF") | null;
+            email?: string | null;
+            phone?: string | null;
+            idType?: ("KTP" | "PASSPORT" | "SIM" | "KITAS" | "OTHER") | null;
+            idNumber?: string | null;
+            nationality?: string | null;
+            birthDate?: string | null;
+            address?: string | null;
+            city?: string | null;
+            notes?: string | null;
+            isVip?: boolean;
+        };
+        CreateRatePlanRequest: {
+            /** @example BAR */
+            code: string;
+            /**
+             * @example {
+             *       "id": "Kamar Deluxe",
+             *       "en": "Deluxe Room"
+             *     }
+             */
+            name: {
+                id: string;
+                en?: string;
+            };
+            description?: {
+                id: string;
+                en?: string;
+            } | null;
+            /**
+             * Format: uuid
+             * @description Transaction code grup ROOM untuk room charge (pajak & posting)
+             */
+            transactionCodeId: string;
+            /** @default false */
+            includesBreakfast: boolean;
+            /** @default 1 */
+            minStay: number;
+            /**
+             * @description Gratis batal bila dibatalkan minimal N hari sebelum kedatangan. null = tidak pernah gratis (non-refundable)
+             * @default null
+             */
+            freeCancelDays: number | null;
+            /**
+             * @default FIRST_NIGHT
+             * @enum {string}
+             */
+            cancelPenalty: "NONE" | "FIRST_NIGHT" | "PERCENT" | "FULL";
+            /** @default null */
+            cancelPercent: string | null;
+            /**
+             * @description Deposit yang diminta untuk menjamin reservasi
+             * @default NONE
+             * @enum {string}
+             */
+            deposit: "NONE" | "FIRST_NIGHT" | "PERCENT" | "FULL";
+            /** @default null */
+            depositPercent: string | null;
+            /** @default 0 */
+            sortOrder: number;
+        };
+        UpdateRatePlanRequest: {
+            /** @description Nilai `version` terakhir yang Anda baca */
+            version: number;
+            /** @description false = nonaktifkan (tidak ada hapus permanen) */
+            isActive?: boolean;
+            /** @example BAR */
+            code?: string;
+            /**
+             * @example {
+             *       "id": "Kamar Deluxe",
+             *       "en": "Deluxe Room"
+             *     }
+             */
+            name?: {
+                id: string;
+                en?: string;
+            };
+            description?: {
+                id: string;
+                en?: string;
+            } | null;
+            /**
+             * Format: uuid
+             * @description Transaction code grup ROOM untuk room charge (pajak & posting)
+             */
+            transactionCodeId?: string;
+            includesBreakfast?: boolean;
+            minStay?: number;
+            freeCancelDays?: number | null;
+            /** @enum {string} */
+            cancelPenalty?: "NONE" | "FIRST_NIGHT" | "PERCENT" | "FULL";
+            cancelPercent?: string | null;
+            /** @enum {string} */
+            deposit?: "NONE" | "FIRST_NIGHT" | "PERCENT" | "FULL";
+            depositPercent?: string | null;
+            sortOrder?: number;
+        };
+        PutRatePlanPricesRequest: {
+            /** @description Nilai `version` terakhir yang Anda baca */
+            version: number;
+            prices: components["schemas"]["RatePlanPrice"][];
+        };
+        RatePlanPrice: {
+            /** Format: uuid */
+            roomTypeId: string;
+            /** @example 150000.00 */
+            weekdayAmount: string;
+            /** @description Kosong = sama dengan hari kerja */
+            weekendAmount?: string | null;
+            /**
+             * @default 0
+             * @example 150000.00
+             */
+            extraAdultAmount: string;
+            /**
+             * @default 0
+             * @example 150000.00
+             */
+            extraChildAmount: string;
+        };
+        PutRateDaysRequest: {
+            /** @description Nilai `version` terakhir yang Anda baca */
+            version: number;
+            roomTypeIds: string[];
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            from: string;
+            /**
+             * Format: date
+             * @description Inklusif (malam terakhir yang diubah)
+             * @example 2026-12-24
+             */
+            to: string;
+            /** @description Batasi ke hari tertentu (0 = Minggu). Kosong = semua hari */
+            weekdays?: number[];
+            /** @description Harga khusus; null = kembali ke harga dasar */
+            amount?: string | null;
+            /** @description true = tutup penjualan (stop sell) */
+            closed?: boolean;
+            minStay?: number | null;
+        };
+        CreateReservationRequest: {
+            /** Format: uuid */
+            guestId?: string;
+            /** @description Buat profil tamu baru sekaligus (bila guestId kosong) */
+            guest?: components["schemas"]["CreateGuestRequest"];
+            /**
+             * @default CONFIRMED
+             * @enum {string}
+             */
+            status: "TENTATIVE" | "CONFIRMED";
+            /**
+             * @default PHONE
+             * @enum {string}
+             */
+            source: "WALK_IN" | "PHONE" | "EMAIL" | "WEBSITE" | "OTA" | "CORPORATE" | "TRAVEL_AGENT" | "OTHER";
+            /** @description Nomor booking dari OTA/website, unik per sumber */
+            channelRef?: string | null;
+            notes?: string | null;
+            specialRequests?: string | null;
+            rooms: components["schemas"]["ReservationLineInput"][];
+        };
+        ReservationLineInput: {
+            /** Format: uuid */
+            roomTypeId: string;
+            /** Format: uuid */
+            ratePlanId: string;
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            arrivalDate: string;
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            departureDate: string;
+            /** @default 1 */
+            adults: number;
+            /** @default 0 */
+            children: number;
+            /** @description Kamar yang langsung di-assign (opsional) */
+            roomId?: string | null;
+            guestName?: string | null;
+            /** @description Harga manual per malam (override). Wajib lengkap semua malam; butuh izin `reservation:approve` */
+            nights?: {
+                /**
+                 * Format: date
+                 * @example 2026-12-24
+                 */
+                date: string;
+                /** @example 150000.00 */
+                amount: string;
+            }[];
+        };
+        ReservationQuoteRequest: {
+            rooms: components["schemas"]["ReservationLineInput"][];
+        };
+        UpdateReservationRequest: {
+            /** @description Nilai `version` terakhir yang Anda baca */
+            version: number;
+            /** Format: uuid */
+            guestId?: string;
+            /** @enum {string} */
+            source?: "WALK_IN" | "PHONE" | "EMAIL" | "WEBSITE" | "OTA" | "CORPORATE" | "TRAVEL_AGENT" | "OTHER";
+            /** @description Nomor booking dari OTA/website, unik per sumber */
+            channelRef?: string | null;
+            notes?: string | null;
+            specialRequests?: string | null;
+            /** @description Ganti seluruh daftar kamar; harga dihitung ulang */
+            rooms?: components["schemas"]["ReservationLineInput"][];
+        };
+        VersionRequest: {
+            /** @description Nilai `version` terakhir yang Anda baca */
+            version: number;
+        };
+        CancelReservationRequest: {
+            /** @description Nilai `version` terakhir yang Anda baca */
+            version: number;
+            reason: string;
+            /**
+             * @description Hapus denda pembatalan; butuh izin `reservation:approve`
+             * @default false
+             */
+            waivePenalty: boolean;
+        };
+        AssignRoomRequest: {
+            /** @description Nilai `version` terakhir yang Anda baca */
+            version: number;
+            /** @description null = lepas kamar */
+            roomId: string | null;
+        };
+        ReservationDepositRequest: {
+            /** @description Nilai `version` terakhir yang Anda baca */
+            version: number;
+            /**
+             * Format: uuid
+             * @description Transaction code grup DEPOSIT (tunai, transfer, kartu, QRIS)
+             */
+            transactionCodeId: string;
+            /** @example 150000.00 */
+            amount: string;
+            note?: string | null;
+        };
+        CheckInRequest: {
+            /** @description Nilai `version` terakhir yang Anda baca */
+            version: number;
+            /** @description Kamar yang di-check-in; kosong = semua kamar yang sudah di-assign */
+            lineIds?: string[];
+            guestId?: components["schemas"]["GuestIdUpdate"];
+        };
+        /** @description Lengkapi identitas tamu saat check-in */
+        GuestIdUpdate: {
+            /** @enum {string} */
+            idType: "KTP" | "PASSPORT" | "SIM" | "KITAS" | "OTHER";
+            idNumber: string;
+            nationality?: string;
+        };
+        WalkInRequest: {
+            /** Format: uuid */
+            guestId?: string;
+            guest?: components["schemas"]["CreateGuestRequest"];
+            rooms: components["schemas"]["ReservationLineInput"][];
+            notes?: string | null;
+            specialRequests?: string | null;
+        };
+        CheckOutRequest: {
+            /** @description Nilai `version` terakhir yang Anda baca */
+            version: number;
+        };
+        MoveRoomRequest: {
+            /** @description Nilai `version` terakhir yang Anda baca */
+            version: number;
+            /** Format: uuid */
+            roomId: string;
+            reason: string;
+        };
+        /** @description Perpanjang atau persingkat masa menginap tamu in-house */
+        ChangeDepartureRequest: {
+            /** @description Nilai `version` terakhir yang Anda baca */
+            version: number;
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            departureDate: string;
+        };
+        CreateFolioRequest: {
+            /** Format: uuid */
+            reservationRoomId: string;
+            name: string;
+        };
+        FolioChargeRequest: {
+            /** Format: uuid */
+            transactionCodeId: string;
+            /**
+             * @description Harga sesuai transaction code (sebelum pajak, atau nett bila kodenya harga nett)
+             * @example 150000.00
+             */
+            amount: string;
+            description?: string;
+            reference?: string | null;
+        };
+        FolioPaymentRequest: {
+            /** Format: uuid */
+            transactionCodeId: string;
+            /** @example 150000.00 */
+            amount: string;
+            reference?: string | null;
+        };
+        /** @description Kembalikan kelebihan bayar / sisa deposit ke tamu */
+        FolioRefundRequest: {
+            /** Format: uuid */
+            transactionCodeId: string;
+            /** @example 150000.00 */
+            amount: string;
+            reason: string;
+        };
+        VoidFolioLineRequest: {
+            reason: string;
+        };
+        TransferFolioLineRequest: {
+            /** Format: uuid */
+            toFolioId: string;
+        };
+        OpenShiftRequest: {
+            /**
+             * @default 0
+             * @example 150000.00
+             */
+            openingCash: string;
+        };
+        CloseShiftRequest: {
+            /** @example 150000.00 */
+            countedCash: string;
+            note?: string | null;
         };
         InstallLicenseRequest: {
             /** @description Isi file lisensi (KHMS1....) */
@@ -7929,6 +11612,497 @@ export interface components {
                 memo: string;
             }[];
         };
+        Guest: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizationId: string;
+            fullName: string;
+            title: string | null;
+            email: string | null;
+            phone: string | null;
+            idType: ("KTP" | "PASSPORT" | "SIM" | "KITAS" | "OTHER") | null;
+            idNumber: string | null;
+            nationality: string | null;
+            birthDate: string | null;
+            address: string | null;
+            city: string | null;
+            notes: string | null;
+            isVip: boolean;
+            isActive: boolean;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        GuestDuplicate: {
+            /** Format: uuid */
+            id: string;
+            fullName: string;
+            phone: string | null;
+            email: string | null;
+            idNumber: string | null;
+            matchedOn: ("phone" | "email" | "idNumber")[];
+        };
+        RatePlan: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            propertyId: string;
+            code: string;
+            name: {
+                id: string;
+                en?: string;
+            };
+            description: {
+                id: string;
+                en?: string;
+            } | null;
+            /** Format: uuid */
+            transactionCodeId: string;
+            includesBreakfast: boolean;
+            minStay: number;
+            freeCancelDays: number | null;
+            /** @enum {string} */
+            cancelPenalty: "NONE" | "FIRST_NIGHT" | "PERCENT" | "FULL";
+            cancelPercent: string | null;
+            /** @enum {string} */
+            deposit: "NONE" | "FIRST_NIGHT" | "PERCENT" | "FULL";
+            depositPercent: string | null;
+            sortOrder: number;
+            isActive: boolean;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            prices: {
+                /** Format: uuid */
+                roomTypeId: string;
+                weekdayAmount: string;
+                weekendAmount: string | null;
+                extraAdultAmount: string;
+                extraChildAmount: string;
+            }[];
+        };
+        RateDay: {
+            /** Format: uuid */
+            roomTypeId: string;
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            date: string;
+            amount: string | null;
+            closed: boolean;
+            minStay: number | null;
+        };
+        Availability: {
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            from: string;
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            to: string;
+            overbookingLimit: number;
+            roomTypes: {
+                /** Format: uuid */
+                roomTypeId: string;
+                code: string;
+                name: {
+                    id: string;
+                    en?: string;
+                };
+                capacity: number;
+                nights: {
+                    /**
+                     * Format: date
+                     * @example 2026-12-24
+                     */
+                    date: string;
+                    booked: number;
+                    available: number;
+                }[];
+            }[];
+        };
+        ReservationList: {
+            items: components["schemas"]["ReservationSummary"][];
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        ReservationSummary: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            /** @enum {string} */
+            status: "TENTATIVE" | "CONFIRMED" | "GUARANTEED" | "CHECKED_IN" | "CHECKED_OUT" | "CANCELLED" | "NO_SHOW";
+            /** @enum {string} */
+            source: "WALK_IN" | "PHONE" | "EMAIL" | "WEBSITE" | "OTA" | "CORPORATE" | "TRAVEL_AGENT" | "OTHER";
+            channelRef: string | null;
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            arrivalDate: string;
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            departureDate: string;
+            nights: number;
+            guest: {
+                /** Format: uuid */
+                id: string;
+                fullName: string;
+                phone: string | null;
+                isVip: boolean;
+            };
+            roomCount: number;
+            roomTypes: string[];
+            roomNumbers: string[];
+            adults: number;
+            children: number;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        Reservation: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            propertyId: string;
+            number: string;
+            /** @enum {string} */
+            status: "TENTATIVE" | "CONFIRMED" | "GUARANTEED" | "CHECKED_IN" | "CHECKED_OUT" | "CANCELLED" | "NO_SHOW";
+            /** @enum {string} */
+            source: "WALK_IN" | "PHONE" | "EMAIL" | "WEBSITE" | "OTA" | "CORPORATE" | "TRAVEL_AGENT" | "OTHER";
+            channelRef: string | null;
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            arrivalDate: string;
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            departureDate: string;
+            nights: number;
+            notes: string | null;
+            specialRequests: string | null;
+            confirmedAt: string | null;
+            cancelledAt: string | null;
+            cancelReason: string | null;
+            cancelPenalty: string | null;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            guest: {
+                /** Format: uuid */
+                id: string;
+                fullName: string;
+                phone: string | null;
+                email: string | null;
+                isVip: boolean;
+            };
+            rooms: {
+                /** Format: uuid */
+                id: string;
+                lineNo: number;
+                /** @enum {string} */
+                status: "TENTATIVE" | "CONFIRMED" | "GUARANTEED" | "CHECKED_IN" | "CHECKED_OUT" | "CANCELLED" | "NO_SHOW";
+                roomType: {
+                    /** Format: uuid */
+                    id: string;
+                    code: string;
+                    name: {
+                        id: string;
+                        en?: string;
+                    };
+                };
+                ratePlan: {
+                    /** Format: uuid */
+                    id: string;
+                    code: string;
+                    name: {
+                        id: string;
+                        en?: string;
+                    };
+                };
+                room: {
+                    /** Format: uuid */
+                    id: string;
+                    number: string;
+                } | null;
+                /**
+                 * Format: date
+                 * @example 2026-12-24
+                 */
+                arrivalDate: string;
+                /**
+                 * Format: date
+                 * @example 2026-12-24
+                 */
+                departureDate: string;
+                adults: number;
+                children: number;
+                guestName: string | null;
+                rateOverride: boolean;
+                nights: {
+                    /**
+                     * Format: date
+                     * @example 2026-12-24
+                     */
+                    date: string;
+                    amount: string;
+                }[];
+                roomCharge: string;
+                taxes: {
+                    code: string;
+                    amount: string;
+                }[];
+                total: string;
+            }[];
+            deposits: {
+                /** Format: uuid */
+                id: string;
+                number: string;
+                transactionCode: string;
+                amount: string;
+                note: string | null;
+                /** Format: date-time */
+                createdAt: string;
+            }[];
+            totals: {
+                roomCharge: string;
+                taxes: {
+                    code: string;
+                    amount: string;
+                }[];
+                total: string;
+                deposit: string;
+                depositRequired: string;
+                depositDue: string;
+            };
+        };
+        ReservationQuote: {
+            lines: {
+                lineNo: number;
+                /** Format: uuid */
+                roomTypeId: string;
+                /** Format: uuid */
+                ratePlanId: string;
+                /**
+                 * Format: date
+                 * @example 2026-12-24
+                 */
+                arrivalDate: string;
+                /**
+                 * Format: date
+                 * @example 2026-12-24
+                 */
+                departureDate: string;
+                nights: {
+                    /**
+                     * Format: date
+                     * @example 2026-12-24
+                     */
+                    date: string;
+                    amount: string;
+                }[];
+                rateOverride: boolean;
+                roomCharge: string;
+                taxes: {
+                    code: string;
+                    amount: string;
+                }[];
+                total: string;
+                depositRequired: string;
+            }[];
+            roomCharge: string;
+            taxes: {
+                code: string;
+                amount: string;
+            }[];
+            total: string;
+            depositRequired: string;
+            priceIncludesTax: boolean;
+        };
+        ReservationHistory: {
+            /** Format: uuid */
+            id: string;
+            action: string;
+            userId: string | null;
+            userName: string | null;
+            before: unknown | null;
+            after: unknown | null;
+            reason: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        }[];
+        Stay: {
+            /** Format: uuid */
+            id: string;
+            lineNo: number;
+            /** @enum {string} */
+            status: "TENTATIVE" | "CONFIRMED" | "GUARANTEED" | "CHECKED_IN" | "CHECKED_OUT" | "CANCELLED" | "NO_SHOW";
+            reservation: {
+                /** Format: uuid */
+                id: string;
+                number: string;
+                /** @enum {string} */
+                status: "TENTATIVE" | "CONFIRMED" | "GUARANTEED" | "CHECKED_IN" | "CHECKED_OUT" | "CANCELLED" | "NO_SHOW";
+                /** @enum {string} */
+                source: "WALK_IN" | "PHONE" | "EMAIL" | "WEBSITE" | "OTA" | "CORPORATE" | "TRAVEL_AGENT" | "OTHER";
+                version: number;
+            };
+            guest: {
+                /** Format: uuid */
+                id: string;
+                fullName: string;
+                isVip: boolean;
+                idNumber: string | null;
+            };
+            guestName: string | null;
+            roomType: {
+                /** Format: uuid */
+                id: string;
+                code: string;
+            };
+            room: {
+                /** Format: uuid */
+                id: string;
+                number: string;
+                hkStatus: string;
+            } | null;
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            arrivalDate: string;
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            departureDate: string;
+            adults: number;
+            children: number;
+            checkedInAt: string | null;
+            checkedOutAt: string | null;
+            balance: string;
+            folios: {
+                /** Format: uuid */
+                id: string;
+                number: string;
+                name: string;
+                /** @enum {string} */
+                status: "OPEN" | "CLOSED";
+                balance: string;
+            }[];
+        };
+        RoomChargeResult: {
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            businessDate: string;
+            posted: number;
+            total: string;
+            skipped: number;
+        };
+        FolioList: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            name: string;
+            /** @enum {string} */
+            status: "OPEN" | "CLOSED";
+            balance: string;
+            reservationRoomId: string | null;
+            invoiceNumber: string | null;
+        }[];
+        Folio: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            name: string;
+            /** @enum {string} */
+            status: "OPEN" | "CLOSED";
+            invoiceNumber: string | null;
+            reservationId: string | null;
+            reservationRoomId: string | null;
+            room: string | null;
+            version: number;
+            closedAt: string | null;
+            totals: {
+                charges: string;
+                payments: string;
+                balance: string;
+            };
+            lines: {
+                /** Format: uuid */
+                id: string;
+                /**
+                 * Format: date
+                 * @example 2026-12-24
+                 */
+                businessDate: string;
+                /** @enum {string} */
+                kind: "CHARGE" | "PAYMENT" | "TRANSFER";
+                code: string;
+                description: string;
+                baseAmount: string;
+                taxAmount: string;
+                amount: string;
+                reference: string | null;
+                voidOfId: string | null;
+                voidedBy: string | null;
+                transferred: boolean;
+                nightDate: string | null;
+                /** Format: date-time */
+                createdAt: string;
+                createdBy: string | null;
+            }[];
+        };
+        CashierShift: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            user: {
+                /** Format: uuid */
+                id: string;
+                fullName: string;
+            };
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            businessDate: string;
+            /** @enum {string} */
+            status: "OPEN" | "CLOSED";
+            openingCash: string;
+            expectedCash: string;
+            countedCash: string | null;
+            difference: string | null;
+            note: string | null;
+            /** Format: date-time */
+            openedAt: string;
+            closedAt: string | null;
+            summary: {
+                code: string;
+                isCash: boolean;
+                count: number;
+                amount: string;
+            }[];
+        };
         LicenseStatus: {
             /** @enum {string} */
             status: "VALID" | "EXPIRING" | "GRACE" | "EXPIRED" | "MAINTENANCE_EXPIRED" | "NOT_YET_VALID" | "NONE" | "INVALID" | "CLOCK_TAMPERED";
@@ -7991,7 +12165,7 @@ export interface components {
          */
         PermissionOutput: {
             /** @enum {string} */
-            feature: "organization" | "property" | "building" | "floor" | "room_type" | "room" | "department" | "cost_center" | "user" | "role" | "device" | "setting" | "audit_log" | "business_date" | "license" | "fiscal_period" | "account" | "journal" | "transaction_code" | "posting_rule" | "tax";
+            feature: "organization" | "property" | "building" | "floor" | "room_type" | "room" | "department" | "cost_center" | "user" | "role" | "device" | "setting" | "audit_log" | "business_date" | "license" | "fiscal_period" | "account" | "journal" | "transaction_code" | "posting_rule" | "tax" | "guest" | "rate_plan" | "reservation" | "stay" | "folio" | "cashier_shift";
             /** @enum {string} */
             action: "create" | "read" | "update" | "delete" | "approve";
         };

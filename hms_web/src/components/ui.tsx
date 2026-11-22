@@ -1,5 +1,5 @@
 import { clsx } from 'clsx';
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react';
+import { useEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'dark';
 
@@ -95,5 +95,39 @@ export function Logo({ size = 22 }: { size?: number }) {
     >
       K
     </span>
+  );
+}
+
+export function Select({ className, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return <select {...props} className={clsx('h-8 rounded border border-control bg-surface px-2 text-fg disabled:bg-raised', className)} />;
+}
+
+export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return <textarea {...props} className={clsx('resize-y rounded border border-control bg-surface px-2.5 py-2 text-fg placeholder:text-muted disabled:bg-raised', className)} />;
+}
+
+/** Dialog modal sederhana: Esc menutup, fokus ke elemen pertama, klik latar menutup. */
+export function Dialog({ title, onClose, children, footer, width = 440 }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; width?: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null;
+    ref.current?.querySelector<HTMLElement>('input, select, textarea, button[data-autofocus]')?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      prev?.focus();
+    };
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-40 flex items-start justify-center bg-[rgb(28_27_26/0.38)] px-4 pt-[12vh]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div ref={ref} role="dialog" aria-modal="true" aria-label={title} className="anim-rise flex max-h-[76vh] w-full flex-col rounded border border-line bg-surface shadow-[0_12px_40px_rgb(28_27_26/0.22)]" style={{ maxWidth: width, animationDuration: '.25s' }}>
+        <div className="border-b border-line-soft px-4 py-3 text-sm font-semibold">{title}</div>
+        <div className="flex flex-col gap-3.5 overflow-y-auto p-4">{children}</div>
+        {footer && <div className="flex justify-end gap-2 border-t border-line-soft px-4 py-3">{footer}</div>}
+      </div>
+    </div>
   );
 }

@@ -8,6 +8,11 @@ import { useRooms } from '../lib/queries';
 import { GROUP_BAR, GROUP_TILE, HK_CODE, HK_GROUP, groupByFloor, rackStats, type RackGroup } from '../lib/rack';
 import { useCountUp } from '../lib/useCountUp';
 import { useRealtimeEvent } from '../realtime/RealtimeProvider';
+import { useNavigate } from '@tanstack/react-router';
+import { LogIn } from 'lucide-react';
+import { can } from '../auth/AuthProvider';
+import { useStays, type Stay } from '../lib/frontdesk';
+import { formatDate } from '../lib/queries';
 
 type Filter = 'ALL' | RackGroup;
 const FILTERS: Filter[] = ['ALL', 'READY', 'DIRTY', 'OCC', 'OOO'];
@@ -21,6 +26,17 @@ export function RoomRackPage() {
   const [flash, setFlash] = useState<{ id: string; n: number } | null>(null);
   const progress = useCountUp();
   const lang = i18n.language === 'en' ? 'en' : 'id';
+  const navigate = useNavigate();
+  const canStays = can(property, 'stay:read');
+  const inHouse = useStays(property.id, 'in_house', canStays);
+  const arrivals = useStays(property.id, 'arrivals', canStays);
+  const stayByRoom = useMemo(() => {
+    const m = new Map<string, { stay: Stay; kind: 'in' | 'arr' }>();
+    for (const s of arrivals.data ?? []) if (s.room) m.set(s.room.id, { stay: s, kind: 'arr' });
+    for (const s of inHouse.data ?? []) if (s.room) m.set(s.room.id, { stay: s, kind: 'in' });
+    return m;
+  }, [inHouse.data, arrivals.data]);
+  const short = (ymd: string) => formatDate(ymd, lang, false).replace(/\s\d{4}$/, '');
 
   useRealtimeEvent((e) => {
     if (e.propertyId !== property.id) return;
@@ -120,11 +136,16 @@ export function RoomRackPage() {
                 const g = HK_GROUP[r.hkStatus];
                 const i = tileIndex++;
                 const flashing = flash?.id === r.id;
+                const st = stayByRoom.get(r.id);
                 return (
                   <button
                     key={flashing ? `${r.id}-${flash.n}` : r.id}
                     type="button"
-                    aria-label={`${r.number}, ${r.roomType.code}, ${t(`hk.${r.hkStatus}`)}`}
+                    onClick={() => st && void navigate(st.kind === 'in'
+                      ? { to: '/h/$code/reservations/$id/rooms/$lineId', params: { code: property.code, id: st.stay.reservation.id, lineId: st.stay.id } }
+                      : { to: '/h/$code/reservations/$id', params: { code: property.code, id: st.stay.reservation.id } })}
+                    title={st ? `${st.stay.guestName ?? st.stay.guest.fullName} · ${st.stay.reservation.number}` : undefined}
+                    aria-label={`${r.number}, ${r.roomType.code}, ${t(`hk.${r.hkStatus}`)}${st ? `, ${st.stay.guestName ?? st.stay.guest.fullName}` : ''}`}
                     className={clsx('tile anim-tile flex min-h-[78px] cursor-pointer flex-col gap-0.5 rounded border px-[9px] py-2 text-left', GROUP_TILE[g], flashing && 'anim-flash', r.hkStatus === 'OCCUPIED_DIRTY' && 'border-b-[3px] border-b-hk-vd-line')}
                     style={{ animationDelay: flashing ? '0s' : `${(i * 0.018).toFixed(3)}s` }}
                   >
@@ -132,8 +153,22 @@ export function RoomRackPage() {
                       <span className="num text-base font-semibold">{r.number}</span>
                       <span className="font-mono text-[11px] font-medium">{HK_CODE[r.hkStatus]}</span>
                     </span>
-                    <span className="text-[11px] opacity-80">{(r.roomType as { name?: Record<string, string> }).name?.[lang] ?? r.roomType.code}</span>
-                    <span className="truncate text-xs">{r.notes ?? ''}</span>
+                    {st?.kind === 'in' ? (
+                      <>
+                        <span className="truncate text-xs font-medium">{st.stay.guestName ?? st.stay.guest.fullName}</span>
+                        <span className="num text-[11px] opacity-80">→ {short(st.stay.departureDate)}</span>
+                      </>
+                    ) : st?.kind === 'arr' ? (
+                      <>
+                        <span className="text-[11px] opacity-80">{(r.roomType as { name?: Record<string, string> }).name?.[lang] ?? r.roomType.code}</span>
+                        <span className="flex items-center gap-1 truncate text-xs font-medium"><LogIn size={11} className="flex-none" /> {st.stay.guestName ?? st.stay.guest.fullName}</span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="text-[11px] opacity-80">{(r.roomType as { name?: Record<string, string> }).name?.[lang] ?? r.roomType.code}</span>
+                        <span className="truncate text-xs">{r.notes ?? ''}</span>
+                      </>
+                    )}
                   </button>
                 );
               })}

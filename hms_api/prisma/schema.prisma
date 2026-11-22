@@ -29,6 +29,7 @@ model Organization {
   properties Property[]
   users      User[]
   roles      Role[]
+  guests     Guest[]
 
   @@map("organizations")
 }
@@ -73,6 +74,11 @@ model Property {
   journalEntries   JournalEntry[]
   transactionCodes TransactionCode[]
   taxTypes         TaxType[]
+  ratePlans        RatePlan[]
+  reservations     Reservation[]
+
+  cashierShifts CashierShift[]
+  folios        Folio[]
 
   @@index([organizationId])
   @@map("properties")
@@ -145,8 +151,11 @@ model RoomType {
   updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
   updatedBy     String?  @map("updated_by") @db.Uuid
 
-  property Property @relation(fields: [propertyId], references: [id])
-  rooms    Room[]
+  property         Property          @relation(fields: [propertyId], references: [id])
+  rooms            Room[]
+  ratePrices       RatePlanPrice[]
+  rateDays         RateDay[]
+  reservationRooms ReservationRoom[]
 
   @@unique([propertyId, code])
   @@map("room_types")
@@ -170,6 +179,8 @@ model Room {
   property Property @relation(fields: [propertyId], references: [id])
   roomType RoomType @relation(fields: [roomTypeId], references: [id])
   floor    Floor?   @relation(fields: [floorId], references: [id])
+
+  reservationRooms ReservationRoom[]
 
   @@unique([propertyId, number])
   @@index([roomTypeId])
@@ -268,6 +279,8 @@ model User {
   propertyRoles UserPropertyRole[]
   orgRoles      UserOrgRole[]
   refreshTokens RefreshToken[]
+
+  cashierShifts CashierShift[]
 
   @@index([organizationId])
   @@map("users")
@@ -613,6 +626,8 @@ model TransactionCode {
   departmentId     String?              @map("department_id") @db.Uuid
   /// Harga yang diinput sudah termasuk service dan pajak
   priceIncludesTax Boolean              @default(false) @map("price_includes_tax")
+  /// Pembayaran tunai: dihitung di uang tunai yang harus ada di laci kasir
+  isCash           Boolean              @default(false) @map("is_cash")
   sortOrder        Int                  @default(0) @map("sort_order")
   isActive         Boolean              @default(true) @map("is_active")
   version          Int                  @default(1)
@@ -623,6 +638,9 @@ model TransactionCode {
   department   Department?          @relation(fields: [departmentId], references: [id])
   taxes        TransactionCodeTax[]
   postingRules PostingRule[]
+  ratePlans    RatePlan[]
+
+  folioLines FolioLine[]
 
   @@unique([propertyId, code])
   @@map("transaction_codes")
@@ -737,14 +755,14 @@ enum RoundingMode {
 
 /// Ditulis dalam transaksi yang sama dengan perubahan data; dikirim worker ke Cloud Hub saat online.
 model SyncOutbox {
-  id         String    @id @db.Uuid
-  propertyId String?   @map("property_id") @db.Uuid
-  entity     String
-  entityId   String    @map("entity_id")
-  operation  String // UPSERT | DELETE
-  payload    Json
-  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  sentAt     DateTime? @map("sent_at") @db.Timestamptz(3)
+  id            String    @id @db.Uuid
+  propertyId    String?   @map("property_id") @db.Uuid
+  entity        String
+  entityId      String    @map("entity_id")
+  operation     String // UPSERT | DELETE
+  payload       Json
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  sentAt        DateTime? @map("sent_at") @db.Timestamptz(3)
   attempts      Int       @default(0)
   lastError     String?   @map("last_error")
   /// Kapan boleh dicoba kirim lagi (jeda bertambah setiap gagal)
@@ -766,4 +784,387 @@ model LicenseState {
   updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@map("license_state")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Fase 1 · Reservasi
+// ─────────────────────────────────────────────────────────────
+
+/// Profil tamu, satu untuk seluruh organisasi (dipakai semua hotel grup)
+model Guest {
+  id             String    @id @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  fullName       String    @map("full_name")
+  title          String?
+  email          String?
+  phone          String?
+  idType         IdType?   @map("id_type")
+  idNumber       String?   @map("id_number")
+  /// ISO 3166-1 alpha-2
+  nationality    String?   @db.Char(2)
+  birthDate      DateTime? @map("birth_date") @db.Date
+  address        String?
+  city           String?
+  notes          String?
+  isVip          Boolean   @default(false) @map("is_vip")
+  isActive       Boolean   @default(true) @map("is_active")
+  version        Int       @default(1)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy      String?   @map("created_by") @db.Uuid
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  updatedBy      String?   @map("updated_by") @db.Uuid
+
+  organization Organization  @relation(fields: [organizationId], references: [id])
+  reservations Reservation[]
+
+  @@index([organizationId, phone])
+  @@index([organizationId, email])
+  @@index([organizationId, idNumber])
+  @@map("guests")
+}
+
+model RatePlan {
+  id                String       @id @db.Uuid
+  propertyId        String       @map("property_id") @db.Uuid
+  code              String
+  name              Json
+  description       Json?
+  /// Kode transaksi untuk room charge (pajak & posting), misal RM
+  transactionCodeId String       @map("transaction_code_id") @db.Uuid
+  includesBreakfast Boolean      @default(false) @map("includes_breakfast")
+  minStay           Int          @default(1) @map("min_stay")
+  /// Batal gratis sampai H-n sebelum kedatangan; null = tidak bisa batal gratis (non-refundable)
+  freeCancelDays    Int?         @map("free_cancel_days")
+  cancelPenalty     PolicyAmount @default(FIRST_NIGHT) @map("cancel_penalty")
+  cancelPercent     Decimal?     @map("cancel_percent") @db.Decimal(5, 2)
+  deposit           PolicyAmount @default(NONE)
+  depositPercent    Decimal?     @map("deposit_percent") @db.Decimal(5, 2)
+  sortOrder         Int          @default(0) @map("sort_order")
+  isActive          Boolean      @default(true) @map("is_active")
+  version           Int          @default(1)
+  createdAt         DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  property         Property          @relation(fields: [propertyId], references: [id])
+  transactionCode  TransactionCode   @relation(fields: [transactionCodeId], references: [id])
+  prices           RatePlanPrice[]
+  days             RateDay[]
+  reservationRooms ReservationRoom[]
+
+  @@unique([propertyId, code])
+  @@map("rate_plans")
+}
+
+/// Harga dasar rate plan per tipe kamar
+model RatePlanPrice {
+  ratePlanId       String   @map("rate_plan_id") @db.Uuid
+  roomTypeId       String   @map("room_type_id") @db.Uuid
+  weekdayAmount    Decimal  @map("weekday_amount") @db.Decimal(18, 2)
+  /// null = sama dengan weekday
+  weekendAmount    Decimal? @map("weekend_amount") @db.Decimal(18, 2)
+  extraAdultAmount Decimal  @default(0) @map("extra_adult_amount") @db.Decimal(18, 2)
+  extraChildAmount Decimal  @default(0) @map("extra_child_amount") @db.Decimal(18, 2)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  ratePlan RatePlan @relation(fields: [ratePlanId], references: [id], onDelete: Cascade)
+  roomType RoomType @relation(fields: [roomTypeId], references: [id])
+
+  @@id([ratePlanId, roomTypeId])
+  @@map("rate_plan_prices")
+}
+
+/// Kalender harga dan restriksi per tanggal (musim, event, stop sell)
+model RateDay {
+  ratePlanId String   @map("rate_plan_id") @db.Uuid
+  roomTypeId String   @map("room_type_id") @db.Uuid
+  date       DateTime @db.Date
+  /// null = pakai harga dasar
+  amount     Decimal? @db.Decimal(18, 2)
+  /// Stop sell: tidak bisa dipesan untuk malam ini
+  closed     Boolean  @default(false)
+  /// Min stay bila tiba di tanggal ini
+  minStay    Int?     @map("min_stay")
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  ratePlan RatePlan @relation(fields: [ratePlanId], references: [id], onDelete: Cascade)
+  roomType RoomType @relation(fields: [roomTypeId], references: [id])
+
+  @@id([ratePlanId, roomTypeId, date])
+  @@map("rate_days")
+}
+
+model Reservation {
+  id              String            @id @db.Uuid
+  propertyId      String            @map("property_id") @db.Uuid
+  number          String
+  status          ReservationStatus @default(CONFIRMED)
+  guestId         String            @map("guest_id") @db.Uuid
+  source          ReservationSource @default(PHONE)
+  /// Nomor booking dari OTA/kanal lain
+  channelRef      String?           @map("channel_ref")
+  arrivalDate     DateTime          @map("arrival_date") @db.Date
+  departureDate   DateTime          @map("departure_date") @db.Date
+  notes           String?
+  specialRequests String?           @map("special_requests")
+  confirmedAt     DateTime?         @map("confirmed_at") @db.Timestamptz(3)
+  cancelledAt     DateTime?         @map("cancelled_at") @db.Timestamptz(3)
+  cancelledBy     String?           @map("cancelled_by") @db.Uuid
+  cancelReason    String?           @map("cancel_reason")
+  cancelPenalty   Decimal?          @map("cancel_penalty") @db.Decimal(18, 2)
+  version         Int               @default(1)
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy       String?           @map("created_by") @db.Uuid
+  updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  updatedBy       String?           @map("updated_by") @db.Uuid
+
+  property Property             @relation(fields: [propertyId], references: [id])
+  guest    Guest                @relation(fields: [guestId], references: [id])
+  rooms    ReservationRoom[]
+  deposits ReservationDeposit[]
+
+  @@unique([propertyId, number])
+  @@unique([propertyId, source, channelRef])
+  @@index([propertyId, arrivalDate])
+  @@index([propertyId, status])
+  @@map("reservations")
+}
+
+/// Satu kamar dalam reservasi (reservasi bisa berisi banyak kamar)
+model ReservationRoom {
+  id            String            @id @db.Uuid
+  reservationId String            @map("reservation_id") @db.Uuid
+  propertyId    String            @map("property_id") @db.Uuid
+  lineNo        Int               @map("line_no")
+  roomTypeId    String            @map("room_type_id") @db.Uuid
+  /// Kamar yang di-assign; boleh kosong sampai check-in
+  roomId        String?           @map("room_id") @db.Uuid
+  ratePlanId    String            @map("rate_plan_id") @db.Uuid
+  arrivalDate   DateTime          @map("arrival_date") @db.Date
+  departureDate DateTime          @map("departure_date") @db.Date
+  adults        Int               @default(1)
+  children      Int               @default(0)
+  /// Nama tamu kamar ini bila berbeda dari pemesan
+  guestName     String?           @map("guest_name")
+  /// Harga per malam diisi manual (butuh izin reservation:approve)
+  rateOverride  Boolean           @default(false) @map("rate_override")
+  status        ReservationStatus @default(CONFIRMED)
+  checkedInAt   DateTime?         @map("checked_in_at") @db.Timestamptz(3)
+  checkedInBy   String?           @map("checked_in_by") @db.Uuid
+  checkedOutAt  DateTime?         @map("checked_out_at") @db.Timestamptz(3)
+  checkedOutBy  String?           @map("checked_out_by") @db.Uuid
+
+  reservation Reservation        @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  roomType    RoomType           @relation(fields: [roomTypeId], references: [id])
+  room        Room?              @relation(fields: [roomId], references: [id])
+  ratePlan    RatePlan           @relation(fields: [ratePlanId], references: [id])
+  nights      ReservationNight[]
+  folios      Folio[]
+
+  @@unique([reservationId, lineNo])
+  @@index([propertyId, roomTypeId, arrivalDate])
+  @@index([roomId])
+  @@map("reservation_rooms")
+}
+
+/// Harga per malam yang dikunci saat reservasi dibuat/diubah (sebelum pajak sesuai rate plan)
+model ReservationNight {
+  reservationRoomId String   @map("reservation_room_id") @db.Uuid
+  date              DateTime @db.Date
+  amount            Decimal  @db.Decimal(18, 2)
+
+  reservationRoom ReservationRoom @relation(fields: [reservationRoomId], references: [id], onDelete: Cascade)
+
+  @@id([reservationRoomId, date])
+  @@map("reservation_nights")
+}
+
+model ReservationDeposit {
+  id                String   @id @db.Uuid
+  reservationId     String   @map("reservation_id") @db.Uuid
+  propertyId        String   @map("property_id") @db.Uuid
+  number            String
+  transactionCodeId String   @map("transaction_code_id") @db.Uuid
+  amount            Decimal  @db.Decimal(18, 2)
+  journalEntryId    String   @map("journal_entry_id") @db.Uuid
+  note              String?
+  /// Shift kasir yang menerima (wajib bila setting finance.cashierShiftRequired)
+  shiftId           String?  @map("shift_id") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy         String   @map("created_by") @db.Uuid
+
+  reservation Reservation @relation(fields: [reservationId], references: [id])
+
+  @@unique([propertyId, number])
+  @@index([reservationId])
+  @@map("reservation_deposits")
+}
+
+enum ReservationStatus {
+  TENTATIVE
+  CONFIRMED
+  GUARANTEED // sudah ada deposit/jaminan
+  CHECKED_IN
+  CHECKED_OUT
+  CANCELLED
+  NO_SHOW
+
+  @@map("reservation_status")
+}
+
+enum ReservationSource {
+  WALK_IN
+  PHONE
+  EMAIL
+  WEBSITE
+  OTA
+  CORPORATE
+  TRAVEL_AGENT
+  OTHER
+
+  @@map("reservation_source")
+}
+
+enum IdType {
+  KTP
+  PASSPORT
+  SIM
+  KITAS
+  OTHER
+
+  @@map("id_type")
+}
+
+/// Cara hitung penalti batal / deposit wajib
+enum PolicyAmount {
+  NONE
+  FIRST_NIGHT
+  PERCENT
+  FULL
+
+  @@map("policy_amount")
+}
+
+// ─── Front desk: shift kasir, folio ───────────────────────────
+
+enum ShiftStatus {
+  OPEN
+  CLOSED
+
+  @@map("shift_status")
+}
+
+enum FolioStatus {
+  OPEN
+  CLOSED
+
+  @@map("folio_status")
+}
+
+enum FolioLineKind {
+  /// tagihan (room charge, F&B, ...): menambah saldo
+  CHARGE
+  /// pembayaran / pemakaian deposit: mengurangi saldo
+  PAYMENT
+  /// pindah antar folio (tanpa jurnal; keduanya guest ledger)
+  TRANSFER
+
+  @@map("folio_line_kind")
+}
+
+/// Shift kasir: semua pembayaran & deposit tercatat di shift user yang menerima
+model CashierShift {
+  id           String      @id @db.Uuid
+  propertyId   String      @map("property_id") @db.Uuid
+  number       String
+  userId       String      @map("user_id") @db.Uuid
+  businessDate DateTime    @map("business_date") @db.Date
+  status       ShiftStatus @default(OPEN)
+  openingCash  Decimal     @default(0) @map("opening_cash") @db.Decimal(18, 2)
+  expectedCash Decimal?    @map("expected_cash") @db.Decimal(18, 2)
+  countedCash  Decimal?    @map("counted_cash") @db.Decimal(18, 2)
+  note         String?
+  openedAt     DateTime    @default(now()) @map("opened_at") @db.Timestamptz(3)
+  closedAt     DateTime?   @map("closed_at") @db.Timestamptz(3)
+  closedBy     String?     @map("closed_by") @db.Uuid
+
+  property   Property    @relation(fields: [propertyId], references: [id])
+  user       User        @relation(fields: [userId], references: [id])
+  folioLines FolioLine[]
+
+  @@unique([propertyId, number])
+  @@index([propertyId, businessDate])
+  @@map("cashier_shifts")
+}
+
+/// Folio = rekening tagihan tamu. Satu per kamar saat check-in, bisa ditambah (misal tagihan perusahaan).
+model Folio {
+  id                String      @id @db.Uuid
+  propertyId        String      @map("property_id") @db.Uuid
+  number            String
+  reservationId     String?     @map("reservation_id") @db.Uuid
+  reservationRoomId String?     @map("reservation_room_id") @db.Uuid
+  guestId           String?     @map("guest_id") @db.Uuid
+  /// Nama di folio (tamu atau perusahaan)
+  name              String
+  status            FolioStatus @default(OPEN)
+  /// Nomor invoice saat folio ditutup (check-out)
+  invoiceNumber     String?     @map("invoice_number")
+  closedAt          DateTime?   @map("closed_at") @db.Timestamptz(3)
+  closedBy          String?     @map("closed_by") @db.Uuid
+  version           Int         @default(1)
+  createdAt         DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy         String      @map("created_by") @db.Uuid
+  updatedAt         DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  property        Property         @relation(fields: [propertyId], references: [id])
+  reservationRoom ReservationRoom? @relation(fields: [reservationRoomId], references: [id])
+  lines           FolioLine[]
+
+  @@unique([propertyId, number])
+  @@index([reservationRoomId])
+  @@index([reservationId])
+  @@index([propertyId, status])
+  @@map("folios")
+}
+
+/// Baris folio. Append-only: koreksi dengan void (baris pembalik), tidak pernah diubah/dihapus.
+model FolioLine {
+  id                   String        @id @db.Uuid
+  folioId              String        @map("folio_id") @db.Uuid
+  propertyId           String        @map("property_id") @db.Uuid
+  businessDate         DateTime      @map("business_date") @db.Date
+  kind                 FolioLineKind
+  transactionCodeId    String?       @map("transaction_code_id") @db.Uuid
+  /// Kode transaksi saat diposting (tetap walau master berubah)
+  code                 String
+  description          String
+  /// Nilai yang dikirim ke posting engine (harga sebelum/termasuk pajak sesuai transaction code)
+  inputAmount          Decimal       @map("input_amount") @db.Decimal(18, 2)
+  baseAmount           Decimal       @map("base_amount") @db.Decimal(18, 2)
+  taxAmount            Decimal       @map("tax_amount") @db.Decimal(18, 2)
+  /// Pengaruh ke saldo folio: + tagihan, − pembayaran
+  amount               Decimal       @db.Decimal(18, 2)
+  journalEntryId       String?       @map("journal_entry_id") @db.Uuid
+  /// Baris yang di-void oleh baris ini
+  voidOfId             String?       @unique @map("void_of_id") @db.Uuid
+  /// Pasangan pindah folio
+  transferId           String?       @map("transfer_id") @db.Uuid
+  shiftId              String?       @map("shift_id") @db.Uuid
+  reference            String?
+  reservationDepositId String?       @unique @map("reservation_deposit_id") @db.Uuid
+  /// Room charge: kamar + malam (sekali per malam)
+  reservationRoomId    String?       @map("reservation_room_id") @db.Uuid
+  nightDate            DateTime?     @map("night_date") @db.Date
+  createdAt            DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy            String        @map("created_by") @db.Uuid
+
+  folio           Folio            @relation(fields: [folioId], references: [id])
+  transactionCode TransactionCode? @relation(fields: [transactionCodeId], references: [id])
+  shift           CashierShift?    @relation(fields: [shiftId], references: [id])
+
+  @@unique([reservationRoomId, nightDate])
+  @@index([folioId])
+  @@index([shiftId])
+  @@index([transferId])
+  @@map("folio_lines")
 }
