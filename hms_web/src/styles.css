@@ -1,0 +1,164 @@
+@import "tailwindcss";
+
+/*
+ * Token desain Kovalen HMS.
+ * Netral hangat sebagai dasar; aksen dan sidebar mengikuti tema hotel (CSS variable,
+ * diisi applyTheme). Warna status kamar, peringatan dan bahaya TIDAK ikut tema.
+ */
+:root {
+  --accent: #7a1f2b;
+  --side: #141312;
+  --side-raised: #2a2624;
+  --side-hover: #221f1d;
+  --side-line: #2e2a27;
+  --side-fg: #cfcac3;
+  --side-muted: #a39d96;
+  --side-strong: #f2efea;
+  --side-accent: #d08893;
+}
+
+@theme {
+  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --color-bg: #f6f5f3;
+  --color-surface: #ffffff;
+  --color-raised: #faf9f7;
+  --color-line: #e3e0db;
+  --color-line-soft: #eeebe7;
+  --color-control: #d6d2cc;
+  --color-fg: #1c1b1a;
+  --color-fg-2: #3d3a37;
+  --color-muted: #6b6762;
+
+  --color-danger: #8e2230;
+  --color-danger-bg: #f9ecee;
+  --color-danger-line: #d9a4ac;
+  --color-warn-fg: #5a3604;
+  --color-warn-bg: #fbefd9;
+  --color-warn-line: #e0b565;
+  --color-ok: #2f7a4f;
+
+  --color-hk-vc: #e8f3ec;
+  --color-hk-vc-line: #9cc7ab;
+  --color-hk-vc-fg: #1f5a37;
+  --color-hk-vd: #fbefd9;
+  --color-hk-vd-line: #e0b565;
+  --color-hk-vd-fg: #6b4105;
+  --color-hk-occ: #e7eef8;
+  --color-hk-occ-line: #9db4d6;
+  --color-hk-occ-fg: #1f3f6b;
+  --color-hk-ooo: #edecea;
+  --color-hk-ooo-line: #bdb8b1;
+  --color-hk-ooo-fg: #45423e;
+
+  --radius-sm: 3px;
+  --radius: 4px;
+}
+
+/* Warna yang berasal dari tema hotel (dibaca saat runtime) */
+@theme inline {
+  --color-accent: var(--accent);
+  --color-side: var(--side);
+  --color-side-raised: var(--side-raised);
+  --color-side-hover: var(--side-hover);
+  --color-side-line: var(--side-line);
+  --color-side-fg: var(--side-fg);
+  --color-side-muted: var(--side-muted);
+  --color-side-strong: var(--side-strong);
+  --color-side-accent: var(--side-accent);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color: var(--color-fg);
+    background: var(--color-bg);
+    font-size: 13px;
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    margin: 0;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -1px;
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Transisi tema: aksen dan sidebar berganti halus */
+.theme-fade,
+.theme-fade * {
+  transition:
+    background-color 0.35s ease,
+    border-color 0.35s ease,
+    color 0.35s ease;
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes tile-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes flash {
+  0% { box-shadow: 0 0 0 0 transparent; }
+  15% { box-shadow: 0 0 0 3px var(--accent); }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes toast-in {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes pulse-ok {
+  0% { box-shadow: 0 0 0 0 rgb(47 122 79 / 0.5); }
+  70% { box-shadow: 0 0 0 7px rgb(47 122 79 / 0); }
+  100% { box-shadow: 0 0 0 0 rgb(47 122 79 / 0); }
+}
+@keyframes cell {
+  0%, 100% { background: var(--side-raised); }
+  50% { background: var(--accent); }
+}
+@keyframes cell-soft {
+  0%, 100% { background: var(--side-raised); }
+  50% { background: var(--side-line); }
+}
+@keyframes sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+
+.anim-rise { opacity: 0; animation: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) forwards; }
+.anim-tile { animation: tile-in 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.anim-flash { animation: flash 1.5s ease-out; }
+.anim-toast { animation: toast-in 0.35s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.anim-pulse { animation: pulse-ok 2s infinite; }
+
+.tile { transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.4s ease, border-color 0.4s ease, color 0.4s ease; }
+.tile:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgb(28 27 26 / 0.12); }
+
+.btn-sweep { position: relative; overflow: hidden; }
+.btn-sweep::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.18), transparent);
+  transform: translateX(-100%);
+}
+.btn-sweep:hover::after { animation: sweep 0.7s ease; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .anim-rise { opacity: 1; }
+}

@@ -6,6 +6,7 @@ import type { AccessService } from '../../core/auth/access.js';
 import { requirePermission } from '../../core/auth/middleware.js';
 import type { TokenService } from '../../core/auth/tokens.js';
 import { recordAudit } from '../../core/audit/audit.service.js';
+import { queueEvent } from '../../core/events/event-bus.js';
 import { getBusinessDate } from '../../core/business-date/business-date.service.js';
 import { actorInfo, assertReference, CrudService, crudPaths, crudRoutes, type ActorInfo, type CrudResource, type CrudRow, type Tx } from '../../core/crud/crud.js';
 import { newId } from '../../core/db/id.js';
@@ -119,6 +120,7 @@ export function transactionCodeRoutes(db: Db, tokens: TokenService, access: Acce
             ...(actor.ip ? { ip: actor.ip } : {}),
           });
         });
+        queueEvent(res, { type: 'transaction_code.updated', propertyId, feature: 'transaction_code', payload: { id } });
         res.json(await service.view(actor.property, id));
       });
 
@@ -167,6 +169,7 @@ export function transactionCodeRoutes(db: Db, tokens: TokenService, access: Acce
             ...(actor.ip ? { ip: actor.ip } : {}),
           });
         });
+        queueEvent(res, { type: 'transaction_code.updated', propertyId, feature: 'transaction_code', payload: { id } });
         res.json(await service.view(actor.property, id));
       });
 

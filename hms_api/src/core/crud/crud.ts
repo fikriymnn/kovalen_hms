@@ -15,6 +15,7 @@ import { authOf, propertyOf, requireAuth, requirePermission, requireProperty } f
 import type { Feature } from '../auth/permissions.js';
 import type { TokenService } from '../auth/tokens.js';
 import { recordAudit } from '../audit/audit.service.js';
+import { queueEvent } from '../events/event-bus.js';
 import { newId } from '../db/id.js';
 import type { Db } from '../db/prisma.js';
 import { AppError } from '../errors/app-error.js';
@@ -214,11 +215,19 @@ export function crudRoutes<TCreate extends object, TUpdate extends { version: nu
   const get: RequestHandler = async (req, res) => {
     res.json(await service.view(propertyOf(req), idParamSchema.parse(req.params).id));
   };
+  const event = (res: Parameters<RequestHandler>[1], req: Parameters<RequestHandler>[0], action: 'created' | 'updated', row: unknown) => {
+    const { id, version } = row as { id: string; version: number };
+    queueEvent(res, { type: `${r.entity}.${action}`, propertyId: propertyOf(req).propertyId, feature: r.feature, payload: { id, version } });
+  };
   const create: RequestHandler = async (req, res) => {
-    res.status(201).json(await service.create(actorInfo(req), r.createSchema.parse(req.body)));
+    const row = await service.create(actorInfo(req), r.createSchema.parse(req.body));
+    event(res, req, 'created', row);
+    res.status(201).json(row);
   };
   const update: RequestHandler = async (req, res) => {
-    res.json(await service.update(actorInfo(req), idParamSchema.parse(req.params).id, r.updateSchema.parse(req.body)));
+    const row = await service.update(actorInfo(req), idParamSchema.parse(req.params).id, r.updateSchema.parse(req.body));
+    event(res, req, 'updated', row);
+    res.json(row);
   };
 
   router.get('/', requirePermission(r.feature, 'read'), list);

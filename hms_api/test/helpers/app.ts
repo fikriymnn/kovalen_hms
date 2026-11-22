@@ -1,6 +1,7 @@
 import { pino } from 'pino';
 import { createApp, type AppEnv } from '../../src/app.js';
 import { DEV_LICENSE_PUBLIC_KEY } from '../../src/core/license/license-format.js';
+import type { EventBus } from '../../src/core/events/event-bus.js';
 import type { Db } from '../../src/core/db/prisma.js';
 import type { HealthProbe } from '../../src/core/infra/dependencies.js';
 
@@ -16,14 +17,17 @@ export const testEnv: AppEnv = {
   LICENSE_PUBLIC_KEY: DEV_LICENSE_PUBLIC_KEY,
   // Test modul lain tidak bergantung pada lisensi; test lisensi menyalakannya sendiri.
   LICENSE_ENFORCED: false,
+  CLOUD_HUB_URL: undefined,
 };
 
-export function buildTestApp(options: { prisma?: Db; probes?: Record<string, HealthProbe>; env?: Partial<AppEnv>; clock?: () => Date } = {}) {
+export function buildTestApp(
+  options: { prisma?: Db; probes?: Record<string, HealthProbe>; env?: Partial<AppEnv>; clock?: () => Date; events?: EventBus } = {},
+) {
   return createApp({
     env: { ...testEnv, ...options.env },
     logger: pino({ level: 'silent' }),
     // Test tanpa database cukup memberi objek kosong; endpoint yang memakai prisma tidak dipanggil.
     deps: { prisma: options.prisma ?? ({} as Db), probes: options.probes ?? {} },
-    ...(options.clock ? { routes: { clock: options.clock } } : {}),
+    routes: { ...(options.clock ? { clock: options.clock } : {}), ...(options.events ? { events: options.events } : {}) },
   });
 }

@@ -12,20 +12,36 @@
 ## Stack
 
 - Backend: Node.js + Express.js (TypeScript), Prisma, PostgreSQL 16, Redis + BullMQ, Socket.IO, Docker Compose
-- Aplikasi staf: Flutter (Windows + Android), Riverpod, Drift
-- Cloud Hub dan booking engine: VPS Kovalen, Next.js
+- Web app staf (front office, back office, setup): Vite + React + TypeScript + Tailwind CSS, disajikan server hotel
+- Aplikasi mobile (housekeeping, engineering, POS tablet, dashboard GM): Flutter (Android/iOS), mulai Fase 1
+- Realtime: Socket.IO di LAN hotel; FCM hanya untuk notifikasi mobile saat aplikasi di background
+- Cloud Hub dan booking engine: VPS Kovalen
 - Bahasa: Indonesia + English
 
-## Rencana struktur folder
+## Struktur folder
 
 ```
 kovalen_hms/
-├── docs/            # dokumentasi proyek (rencana, katalog fitur, keputusan, progres)
-├── hms_api/         # backend Express.js + Prisma (server lokal hotel)
-├── hms_app/         # aplikasi Flutter Windows + Android
-├── hms_agent/       # Kovalen Agent: heartbeat, update, backup
-├── hms_cloud/       # Kovalen Cloud Hub: Super Admin, lisensi, rilis, relay
-└── hms_booking/     # booking engine tamu (Next.js)
+├── docs/                  # dokumentasi proyek (rencana, katalog fitur, keputusan, progres)
+├── docker/                # compose.dev.yml: db, redis, api, web
+├── hms_api/               # backend Express.js + Prisma (server lokal hotel)
+├── hms_web/               # web app staf (Vite + React + Tailwind)
+├── packages/api_contract/ # openapi.json: sumber tipe klien web dan mobile
+├── hms_app/               # aplikasi Flutter mobile (Fase 1)
+├── hms_agent/             # Kovalen Agent: heartbeat, update, backup (nanti)
+├── hms_cloud/             # Kovalen Cloud Hub: Super Admin, lisensi, rilis, relay (nanti)
+└── hms_booking/           # booking engine tamu (Fase 3)
 ```
 
-Folder kode dibuat saat pengerjaan Fase 0 dimulai.
+## Menjalankan untuk pengembangan
+
+```bash
+docker compose -f docker/compose.dev.yml up -d
+```
+
+| Alamat | Isi |
+| --- | --- |
+| http://localhost:5173 | Web app (login: `owner`) |
+| http://localhost:3000/api/docs | Dokumentasi API (Scalar) |
+
+Detail: [hms_api/README.md](hms_api/README.md), [hms_web/README.md](hms_web/README.md).

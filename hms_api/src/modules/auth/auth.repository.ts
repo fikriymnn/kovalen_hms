@@ -1,6 +1,7 @@
 import { permissionKey } from '../../core/auth/permissions.js';
 import type { Db } from '../../core/db/prisma.js';
 import type { Prisma } from '../../generated/prisma/client.js';
+import { SETTINGS, type ThemeId } from '../../core/settings/catalog.js';
 
 type Tx = Prisma.TransactionClient;
 type I18n = Record<string, string>;
@@ -12,6 +13,8 @@ export interface AccessibleProperty {
   role: { code: string; name: I18n };
   /** "feature:action", untuk menyembunyikan menu yang tidak boleh diakses di aplikasi */
   permissions: string[];
+  /** Tema warna hotel (setting appearance.theme) */
+  theme: ThemeId;
 }
 
 const roleInclude = { role: { include: { permissions: { select: { feature: true, action: true } } } } } as const;
@@ -50,12 +53,19 @@ export class AuthRepository {
     if (orgRole) {
       const properties = await this.db.property.findMany({ where: { organizationId, isActive: true }, orderBy: { code: 'asc' } });
       for (const p of properties) {
-        result.set(p.id, { id: p.id, code: p.code, name: p.name, ...roleView(orgRole) });
+        result.set(p.id, { id: p.id, code: p.code, name: p.name, theme: SETTINGS.theme.default, ...roleView(orgRole) });
       }
     }
     for (const pr of propertyRoles) {
       if (!pr.role.isActive) continue;
-      result.set(pr.property.id, { id: pr.property.id, code: pr.property.code, name: pr.property.name, ...roleView(pr.role) });
+      result.set(pr.property.id, { id: pr.property.id, code: pr.property.code, name: pr.property.name, theme: SETTINGS.theme.default, ...roleView(pr.role) });
+    }
+    // Tema tiap hotel (setting appearance.theme) ikut dikirim agar semua user mendapat tema hotelnya
+    const themes = await this.db.settingValue.findMany({ where: { propertyId: { in: [...result.keys()] }, key: SETTINGS.theme.key } });
+    for (const t of themes) {
+      const parsed = SETTINGS.theme.schema.safeParse(t.value);
+      const p = result.get(t.propertyId);
+      if (p && parsed.success) p.theme = parsed.data;
     }
     return [...result.values()].sort((a, b) => a.code.localeCompare(b.code));
   }

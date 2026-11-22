@@ -1,4 +1,5 @@
 /** Tipe pajak (CRUD factory) dan tarif bertanggal. */
+import { queueEvent } from '../../core/events/event-bus.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import type { ZodOpenApiPathsObject } from 'zod-openapi';
@@ -109,6 +110,7 @@ export function taxTypeRoutes(db: Db, tokens: TokenService, access: AccessServic
             ...(actor.ip ? { ip: actor.ip } : {}),
           });
         });
+        queueEvent(res, { type: 'tax_type.updated', propertyId, feature: 'tax', payload: { id } });
         res.status(201).json(await service.view(actor.property, id));
       });
 
@@ -138,6 +140,7 @@ export function taxTypeRoutes(db: Db, tokens: TokenService, access: AccessServic
             ...(actor.ip ? { ip: actor.ip } : {}),
           });
         });
+        queueEvent(res, { type: 'tax_type.updated', propertyId, feature: 'tax', payload: { id } });
         res.json(await service.view(actor.property, id));
       });
     },

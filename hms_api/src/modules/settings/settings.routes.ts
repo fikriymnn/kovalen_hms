@@ -1,4 +1,5 @@
 import { Router, type Request } from 'express';
+import { queueEvent } from '../../core/events/event-bus.js';
 import type { AccessService } from '../../core/auth/access.js';
 import { authOf, propertyOf, requireAuth, requirePermission, requireProperty } from '../../core/auth/middleware.js';
 import type { TokenService } from '../../core/auth/tokens.js';
@@ -43,10 +44,17 @@ export function settingsRoutes(db: Db, tokens: TokenService, access: AccessServi
   router.put('/:key', requirePermission('setting', 'update'), async (req, res) => {
     const { key } = settingKeyParamSchema.parse(req.params);
     const { value } = putSettingBodySchema.parse(req.body);
-    res.json(await service.set(actorOf(req), key, value));
+    const actor = actorOf(req);
+    const result = await service.set(actor, key, value);
+    queueEvent(res, { type: 'setting.updated', propertyId: actor.propertyId, feature: 'setting', payload: { key } });
+    res.json(result);
   });
   router.delete('/:key', requirePermission('setting', 'update'), async (req, res) => {
-    res.json(await service.set(actorOf(req), settingKeyParamSchema.parse(req.params).key, null));
+    const actor = actorOf(req);
+    const { key } = settingKeyParamSchema.parse(req.params);
+    const result = await service.set(actor, key, null);
+    queueEvent(res, { type: 'setting.updated', propertyId: actor.propertyId, feature: 'setting', payload: { key } });
+    res.json(result);
   });
   return router;
 }
@@ -108,6 +116,7 @@ export function numberingRoutes(db: Db, tokens: TokenService, access: AccessServ
     const format = putNumberingBodySchema.parse(req.body);
     const actor = actorOf(req);
     await service.set(actor, numberingKey(docType), format);
+    queueEvent(res, { type: 'numbering.updated', propertyId: actor.propertyId, feature: 'setting', payload: { docType } });
     res.json(await view(actor.propertyId, docType, await context(actor.propertyId)));
   });
 
@@ -115,6 +124,7 @@ export function numberingRoutes(db: Db, tokens: TokenService, access: AccessServ
     const { docType } = docTypeParamSchema.parse(req.params);
     const actor = actorOf(req);
     await service.set(actor, numberingKey(docType), null);
+    queueEvent(res, { type: 'numbering.updated', propertyId: actor.propertyId, feature: 'setting', payload: { docType } });
     res.json(await view(actor.propertyId, docType, await context(actor.propertyId)));
   });
 
@@ -151,6 +161,7 @@ export function numberingRoutes(db: Db, tokens: TokenService, access: AccessServ
         ...(actor.ip ? { ip: actor.ip } : {}),
       });
     });
+    queueEvent(res, { type: 'numbering.updated', propertyId: actor.propertyId, feature: 'setting', payload: { docType } });
     res.json(await view(actor.propertyId, docType, ctx));
   });
 

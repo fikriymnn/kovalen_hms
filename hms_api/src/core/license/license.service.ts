@@ -1,5 +1,6 @@
 import type { KeyObject } from 'node:crypto';
 import { recordAudit } from '../audit/audit.service.js';
+import { enqueueOutbox } from '../outbox/outbox.js';
 import type { Db } from '../db/prisma.js';
 import { AppError } from '../errors/app-error.js';
 import { todayIn } from '../time/date.js';
@@ -109,6 +110,14 @@ export class LicenseService {
         where: { id: 1 },
         create: { id: 1, licenseRaw: raw.trim(), installedAt: now, installedBy: actor.userId, lastSeenAt, lastCheckAt: now },
         update: { licenseRaw: raw.trim(), installedAt: now, installedBy: actor.userId, lastSeenAt, lastCheckAt: now },
+      });
+      // Cloud Hub dikabari lisensi mana yang aktif di server ini
+      await enqueueOutbox(tx, {
+        propertyId: null,
+        entity: 'license',
+        entityId: payload.id,
+        operation: 'UPSERT',
+        payload: { licenseId: payload.id, installedAt: now.toISOString(), expiresAt: payload.expiresAt },
       });
       await recordAudit(tx, {
         category: 'SYSTEM',

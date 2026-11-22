@@ -64,6 +64,8 @@ Aturan keamanan:
 - Refresh token disimpan sebagai hash SHA-256 dan dirotasi setiap dipakai; token lama dipakai ulang → seluruh sesi dicabut
 - User dengan `mustChangePassword` hanya boleh memanggil `/auth/me`, `/auth/change-password`, `/auth/logout`
 - Semua login, gagal login, penguncian akun, logout dan ganti password tercatat di audit log
+- **Klien web** mengirim header `X-Auth-Mode: cookie`: refresh token disimpan di cookie httpOnly `hms_rt` (SameSite=Strict, path `/api/v1/auth`) dan tidak ada di body; `/auth/refresh` dan `/auth/logout` membaca cookie itu. Klien mobile tetap memakai body
+- Setiap properti di profil membawa `theme` (setting `appearance.theme`: `maroon`, `navy`, `hutan`, `laut`, `emas`, `terakota`, `terang`), supaya semua user mendapat tema hotelnya walau tanpa izin baca pengaturan
 
 Uji di Scalar: panggil `POST /auth/login`, salin `accessToken`, isi di bagian **Authentication → Bearer**.
 
@@ -241,6 +243,32 @@ npm run license:keygen                                                          
 ```
 
 Seed sudah memasang lisensi demo 1 tahun. Key dev tertanam di kode dan ditolak di production, jadi lisensi dev tidak pernah berlaku di hotel.
+
+### Realtime (Socket.IO)
+
+Path `/api/realtime` di port API yang sama. Alur klien:
+
+```js
+const socket = io('http://server-hotel:3000', { path: '/api/realtime', auth: { token: accessToken } });
+await socket.emitWithAck('property:join', propertyId);         // { ok: true } atau { ok: false, code }
+socket.on('hms:event', (e) => { /* e.type, e.propertyId, e.payload → ambil data terbaru via REST */ });
+await socket.emitWithAck('auth:refresh', accessTokenBaru);      // sebelum access token habis
+```
+
+- Koneksi memakai access token yang sama dengan REST; akses hotel dicek seperti header `X-Property-Id`
+- Event hanya dikirim ke socket yang bergabung ke hotel itu dan punya izin `<fitur>:read`. Event tanpa hotel (misal `license.updated`) dikirim ke semua
+- Payload minimal (`id`, `version`, `key`): klien mengambil data terbaru lewat REST
+- Event hanya dikirim setelah perubahan **berhasil disimpan**. Di handler: `queueEvent(res, { type, propertyId, feature, payload })`. CRUD factory sudah otomatis (`<entity>.created` / `<entity>.updated`)
+- Saat access token habis server memutus koneksi (`auth:expired`); klien tersambung ulang dengan token baru lalu mengambil ulang data yang sedang ditampilkan
+- Event juga diteruskan lewat Redis bila API berjalan lebih dari satu proses
+
+### Outbox sinkronisasi Cloud Hub
+
+- `enqueueOutbox(tx, { propertyId, entity, entityId, operation, payload })` di transaksi yang sama dengan perubahan data: antrean ikut batal bila transaksi batal, dan tetap ada bila server mati setelah commit
+- Saat ini dicatat: profil hotel (`property`) dan lisensi terpasang (`license`)
+- Worker BullMQ mengirim antrean setiap `OUTBOX_INTERVAL_SECONDS` bila `CLOUD_HUB_URL` diisi. Gagal → dicoba lagi dengan jeda 30 dtk, 1, 2, 4 menit … maksimal 1 jam. Dua worker tidak pernah mengirim baris yang sama
+- `GET /api/v1/sync/status` (`setting:read`): jumlah antrean, yang gagal, kiriman terakhir, error terakhir
+- Kontrak endpoint Cloud Hub (`POST <CLOUD_HUB_URL>/v1/sync/batch`) difinalkan di Fase 3
 
 ### Pengaman database
 

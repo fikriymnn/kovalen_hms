@@ -16,7 +16,11 @@ export interface SettingDef<T = unknown> {
   default: T;
 }
 
-export const SETTING_GROUPS = ['frontOffice', 'reservation', 'nightAudit', 'housekeeping', 'finance', 'numbering'] as const;
+export const SETTING_GROUPS = ['appearance', 'frontOffice', 'reservation', 'nightAudit', 'housekeeping', 'finance', 'numbering'] as const;
+
+/** Template tema yang disediakan Kovalen. Warna status kamar/peringatan tidak ikut tema. */
+export const THEME_IDS = ['maroon', 'navy', 'hutan', 'laut', 'emas', 'terakota', 'terang'] as const;
+export type ThemeId = (typeof THEME_IDS)[number];
 export type SettingGroup = (typeof SETTING_GROUPS)[number];
 
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Format HH:mm');
@@ -27,6 +31,14 @@ function def<T>(d: SettingDef<T>): SettingDef<T> {
 
 /** Setting dengan tipe pasti, untuk dipakai modul lain lewat getSetting(). */
 export const SETTINGS = {
+  theme: def({
+    key: 'appearance.theme',
+    group: 'appearance',
+    label: { id: 'Tema warna aplikasi', en: 'Application color theme' },
+    description: { id: 'Berlaku untuk semua pengguna di hotel ini', en: 'Applies to every user of this property' },
+    schema: z.enum(THEME_IDS),
+    default: 'maroon' as ThemeId,
+  }),
   lateCheckOutGraceMinutes: def({
     key: 'frontOffice.lateCheckOutGraceMinutes',
     group: 'frontOffice',

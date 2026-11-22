@@ -9,6 +9,7 @@ import type { AccessService } from '../../core/auth/access.js';
 import { propertyOf, requireAuth, requirePermission, requireProperty } from '../../core/auth/middleware.js';
 import type { TokenService } from '../../core/auth/tokens.js';
 import { recordAudit } from '../../core/audit/audit.service.js';
+import { queueEvent } from '../../core/events/event-bus.js';
 import { periodLabel } from '../../core/accounting/fiscal-period.js';
 import { getBusinessDate } from '../../core/business-date/business-date.service.js';
 import { actorInfo, idParamSchema, type ActorInfo } from '../../core/crud/crud.js';
@@ -70,6 +71,14 @@ export function fiscalPeriodRoutes(db: Db, tokens: TokenService, access: AccessS
     return load(propertyId, id);
   };
 
+  // Event untuk setiap perubahan status periode (hanya terkirim bila respons sukses)
+  router.use((req, res, next) => {
+    if (req.method === 'POST' && /^\/[^/]+\/(close|reopen|lock)$/.test(req.path)) {
+      queueEvent(res, { type: 'fiscal_period.updated', propertyId: req.header('x-property-id') ?? null, feature: 'fiscal_period', payload: { id: req.path.split('/')[1] } });
+    }
+    next();
+  });
+
   router.get('/', requirePermission('fiscal_period', 'read'), async (req, res) => {
     const { year } = periodListQuerySchema.parse(req.query);
     res.json(
@@ -102,6 +111,7 @@ export function fiscalPeriodRoutes(db: Db, tokens: TokenService, access: AccessS
         ...(actor.ip ? { ip: actor.ip } : {}),
       });
     });
+    queueEvent(res, { type: 'fiscal_period.updated', propertyId, feature: 'fiscal_period', payload: { year } });
     res.status(201).json(await db.fiscalPeriod.findMany({ where: { propertyId, year }, orderBy: { month: 'asc' } }));
   });
 

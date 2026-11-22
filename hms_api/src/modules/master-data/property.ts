@@ -6,6 +6,8 @@ import type { AccessService } from '../../core/auth/access.js';
 import { propertyOf, requireAuth, requirePermission, requireProperty } from '../../core/auth/middleware.js';
 import type { TokenService } from '../../core/auth/tokens.js';
 import { recordAudit } from '../../core/audit/audit.service.js';
+import { queueEvent } from '../../core/events/event-bus.js';
+import { enqueueOutbox } from '../../core/outbox/outbox.js';
 import { actorInfo } from '../../core/crud/crud.js';
 import type { Db } from '../../core/db/prisma.js';
 import { AppError } from '../../core/errors/app-error.js';
@@ -93,6 +95,15 @@ export function propertyRoutes(db: Db, tokens: TokenService, access: AccessServi
         data: { ...changes, version: { increment: 1 }, updatedBy: actor.userId },
       });
       if (r.count === 0) throw new AppError(409, 'VERSION_CONFLICT');
+      const fresh = await tx.property.findUniqueOrThrow({ where: { id } });
+      // Profil hotel untuk direktori Cloud Hub (tanpa data tamu/transaksi)
+      await enqueueOutbox(tx, {
+        propertyId: id,
+        entity: 'property',
+        entityId: id,
+        operation: 'UPSERT',
+        payload: { code: fresh.code, name: fresh.name, city: fresh.city, timezone: fresh.timezone, version: fresh.version },
+      });
       await recordAudit(tx, {
         category: 'DATA',
         action: 'property.update',
@@ -106,7 +117,9 @@ export function propertyRoutes(db: Db, tokens: TokenService, access: AccessServi
         ...(actor.ip ? { ip: actor.ip } : {}),
       });
     });
-    res.json(await load(id));
+    const updated = await load(id);
+    queueEvent(res, { type: 'property.updated', propertyId: id, feature: 'property', payload: { id, version: updated.version } });
+    res.json(updated);
   });
 
   return router;

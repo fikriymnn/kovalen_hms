@@ -21,6 +21,9 @@ const envSchema = z.object({
     .optional(),
   /** false = lisensi tidak ditegakkan (hanya untuk test otomatis) */
   LICENSE_ENFORCED: z.stringbool().default(true),
+  /** URL Kovalen Cloud Hub; kosong = sinkronisasi tidak aktif (antrean tetap dicatat) */
+  CLOUD_HUB_URL: z.url().optional(),
+  OUTBOX_INTERVAL_SECONDS: z.coerce.number().int().min(5).max(3600).default(30),
   CORS_ORIGINS: z
     .string()
     .default('')

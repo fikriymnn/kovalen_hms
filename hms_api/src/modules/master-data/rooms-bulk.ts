@@ -3,6 +3,7 @@ import type { Router } from 'express';
 import { z } from 'zod';
 import type { ZodOpenApiPathsObject } from 'zod-openapi';
 import { recordAudit } from '../../core/audit/audit.service.js';
+import { queueEvent } from '../../core/events/event-bus.js';
 import { requirePermission } from '../../core/auth/middleware.js';
 import { actorInfo, assertReference } from '../../core/crud/crud.js';
 import { newId } from '../../core/db/id.js';
@@ -78,6 +79,7 @@ export function extendRoomsBulk(db: Db) {
         orderBy: { number: 'asc' },
         include: roomResource.include!,
       });
+      queueEvent(res, { type: 'room.bulk_created', propertyId, feature: 'room', payload: { count: created.length } });
       res.status(201).json(created);
     });
   };

@@ -15,6 +15,8 @@ import { transactionCodeRoutes } from './modules/tax/transaction-codes.js';
 import { licenseGuard, roomLimitGuard } from './core/license/license.middleware.js';
 import { LicenseService } from './core/license/license.service.js';
 import { licenseRoutes } from './modules/license/license.routes.js';
+import { EventBus, eventFlusher } from './core/events/event-bus.js';
+import { syncRoutes } from './modules/sync/sync.routes.js';
 import { HealthController } from './modules/health/health.controller.js';
 import { healthRoutes } from './modules/health/health.routes.js';
 import { HealthService } from './modules/health/health.service.js';
@@ -30,19 +32,25 @@ import { APP_VERSION } from './version.js';
 
 export type RouteEnv = Pick<
   Env,
-  'LOGIN_MAX_ATTEMPTS' | 'LOGIN_LOCK_MINUTES' | 'LOGIN_RATE_LIMIT_PER_MINUTE' | 'LICENSE_PUBLIC_KEY' | 'LICENSE_ENFORCED'
+  'LOGIN_MAX_ATTEMPTS' | 'LOGIN_LOCK_MINUTES' | 'LOGIN_RATE_LIMIT_PER_MINUTE' | 'LICENSE_PUBLIC_KEY' | 'LICENSE_ENFORCED' | 'CLOUD_HUB_URL'
 >;
 
 export interface RouteOptions {
   /** Jam untuk lisensi; bisa diganti di test */
   clock?: () => Date;
+  /** Event bus realtime; default bus lokal */
+  events?: EventBus;
+  /** Layanan lisensi bersama (server memakai satu instance untuk API dan worker) */
+  license?: LicenseService;
 }
 
 export function apiRoutes(deps: Pick<Dependencies, 'probes' | 'prisma'>, tokens: TokenService, env: RouteEnv, options: RouteOptions = {}): Router {
   const router = Router();
 
   // Lisensi ditegakkan sebelum semua route lain
-  const license = new LicenseService(deps.prisma, env.LICENSE_PUBLIC_KEY, options.clock);
+  const license = options.license ?? new LicenseService(deps.prisma, env.LICENSE_PUBLIC_KEY, options.clock);
+  // Event yang diantrekan handler dikirim setelah respons sukses
+  router.use(eventFlusher(options.events ?? new EventBus()));
   if (env.LICENSE_ENFORCED) {
     router.use(licenseGuard(license));
     router.use(roomLimitGuard(license, deps.prisma));
@@ -59,6 +67,7 @@ export function apiRoutes(deps: Pick<Dependencies, 'probes' | 'prisma'>, tokens:
 
   const access = new AccessService(deps.prisma);
   router.use('/license', licenseRoutes(deps.prisma, license, tokens, access));
+  router.use('/sync', syncRoutes(deps.prisma, tokens, access, Boolean(env.CLOUD_HUB_URL)));
   const rolesService = new RolesService(deps.prisma, new RolesRepository(deps.prisma));
   router.use('/roles', rolesRoutes(new RolesController(rolesService), tokens, access));
 

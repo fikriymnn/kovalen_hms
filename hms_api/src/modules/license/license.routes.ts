@@ -1,4 +1,5 @@
 import { Router, type RequestHandler } from 'express';
+import { queueEvent } from '../../core/events/event-bus.js';
 import { z } from 'zod';
 import type { ZodOpenApiPathsObject } from 'zod-openapi';
 import { authOf, requireAuth } from '../../core/auth/middleware.js';
@@ -128,6 +129,7 @@ export function licenseRoutes(db: Db, license: LicenseService, tokens: TokenServ
     const auth = authOf(req);
     const { license: raw } = installLicenseBodySchema.parse(req.body);
     const s = await license.install(raw, { userId: auth.userId, deviceId: auth.deviceId, ip: req.ip });
+    queueEvent(res, { type: 'license.updated', propertyId: null, feature: null, payload: { status: s.status, mode: s.mode } });
     res.json(await detail(db, s));
   });
 

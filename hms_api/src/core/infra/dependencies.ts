@@ -2,12 +2,15 @@ import { Redis } from 'ioredis';
 import type { Logger } from 'pino';
 import type { Env } from '../config/env.js';
 import { createPrismaClient, type Db } from '../db/prisma.js';
+import { EventBus } from '../events/event-bus.js';
 
 /** Pemeriksaan kesehatan satu komponen infrastruktur. */
 export type HealthProbe = () => Promise<void>;
 
 export interface Dependencies {
   prisma: Db;
+  redis: Redis;
+  events: EventBus;
   probes: Record<string, HealthProbe>;
   close: () => Promise<void>;
 }
@@ -26,8 +29,12 @@ export function createDependencies(env: Env, logger: Logger): Dependencies {
     redisDown = false;
   });
 
+  const events = new EventBus(redis, logger);
+
   return {
     prisma,
+    redis,
+    events,
     probes: {
       database: async () => {
         await prisma.$queryRaw`SELECT 1`;
@@ -38,6 +45,7 @@ export function createDependencies(env: Env, logger: Logger): Dependencies {
       },
     },
     close: async () => {
+      await events.close();
       await Promise.allSettled([prisma.$disconnect(), redis.quit()]);
     },
   };

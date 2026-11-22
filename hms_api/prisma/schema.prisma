@@ -360,7 +360,7 @@ model Device {
   id         String    @id @db.Uuid
   propertyId String?   @map("property_id") @db.Uuid
   name       String
-  platform   String // windows | android
+  platform   String // windows | android | web
   appVersion String?   @map("app_version")
   lastSeenAt DateTime? @map("last_seen_at") @db.Timestamptz(3)
   isActive   Boolean   @default(true) @map("is_active")
@@ -745,10 +745,12 @@ model SyncOutbox {
   payload    Json
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   sentAt     DateTime? @map("sent_at") @db.Timestamptz(3)
-  attempts   Int       @default(0)
-  lastError  String?   @map("last_error")
+  attempts      Int       @default(0)
+  lastError     String?   @map("last_error")
+  /// Kapan boleh dicoba kirim lagi (jeda bertambah setiap gagal)
+  nextAttemptAt DateTime  @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
 
-  @@index([sentAt, createdAt])
+  @@index([sentAt, nextAttemptAt])
   @@map("sync_outbox")
 }
 

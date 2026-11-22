@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { queueEvent } from '../../core/events/event-bus.js';
 import type { AccessService } from '../../core/auth/access.js';
 import { propertyOf, requireAuth, requirePermission, requireProperty } from '../../core/auth/middleware.js';
 import type { TokenService } from '../../core/auth/tokens.js';
@@ -134,6 +135,7 @@ export function journalRoutes(db: Db, tokens: TokenService, access: AccessServic
       });
       return j;
     });
+    queueEvent(res, { type: 'journal.created', propertyId, feature: 'journal', payload: { id: posted.id, number: posted.number } });
     res.status(201).json(await load(propertyId, posted.id));
   });
 
@@ -165,6 +167,7 @@ export function journalRoutes(db: Db, tokens: TokenService, access: AccessServic
       });
       return j;
     });
+    queueEvent(res, { type: 'journal.reversed', propertyId, feature: 'journal', payload: { id, reversalId: reversal.id } });
     res.status(201).json(await load(propertyId, reversal.id));
   });
 
