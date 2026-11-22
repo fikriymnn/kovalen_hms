@@ -19,6 +19,10 @@ import { CashierPage } from './pages/frontdesk/CashierPage';
 import { FrontDeskPage } from './pages/frontdesk/FrontDeskPage';
 import { StayPage } from './pages/frontdesk/StayPage';
 import { ReservationsPage } from './pages/reservations/ReservationsPage';
+import { FolioPage } from './pages/frontdesk/FolioPage';
+import { CompaniesPage } from './pages/companies/CompaniesPage';
+import { AgingPage, CityLedgerAccountPage, CityLedgerPage } from './pages/cityledger/CityLedgerPage';
+import { GroupDetailPage, GroupsPage } from './pages/groups/GroupsPage';
 
 function Loading() {
   const { t } = useTranslation();
@@ -75,9 +79,10 @@ const newReservationRoute = createRoute({
   getParentRoute: () => propertyRoute,
   path: '/reservations/new',
   component: NewReservationPage,
-  validateSearch: (s: Record<string, unknown>): { arrival?: string; roomTypeId?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { arrival?: string; roomTypeId?: string; groupId?: string } => ({
     ...(typeof s.arrival === 'string' ? { arrival: s.arrival } : {}),
     ...(typeof s.roomTypeId === 'string' ? { roomTypeId: s.roomTypeId } : {}),
+    ...(typeof s.groupId === 'string' ? { groupId: s.groupId } : {}),
   }),
 });
 const reservationRoute = createRoute({ getParentRoute: () => propertyRoute, path: '/reservations/$id', component: ReservationDetailPage });
@@ -88,6 +93,13 @@ const frontDeskRoute = createRoute({ getParentRoute: () => propertyRoute, path: 
 const walkInRoute = createRoute({ getParentRoute: () => propertyRoute, path: '/walk-in', component: WalkInPage });
 const cashierRoute = createRoute({ getParentRoute: () => propertyRoute, path: '/cashier', component: CashierPage });
 const ratePlansRoute = createRoute({ getParentRoute: () => propertyRoute, path: '/rate-plans', component: RatePlansPage });
+const folioRoute = createRoute({ getParentRoute: () => propertyRoute, path: '/folios/$folioId', component: FolioPage });
+const groupsRoute = createRoute({ getParentRoute: () => propertyRoute, path: '/groups', component: GroupsPage });
+const groupRoute = createRoute({ getParentRoute: () => propertyRoute, path: '/groups/$id', component: GroupDetailPage });
+const companiesRoute = createRoute({ getParentRoute: () => propertyRoute, path: '/companies', component: CompaniesPage });
+const cityLedgerRoute = createRoute({ getParentRoute: () => propertyRoute, path: '/city-ledger', component: CityLedgerPage });
+const agingRoute = createRoute({ getParentRoute: () => propertyRoute, path: '/city-ledger/aging', component: AgingPage });
+const cityLedgerAccountRoute = createRoute({ getParentRoute: () => propertyRoute, path: '/city-ledger/$id', component: CityLedgerAccountPage });
 
 const routeTree = rootRoute.addChildren([
   loginRoute,
@@ -108,6 +120,13 @@ const routeTree = rootRoute.addChildren([
     frontDeskRoute,
     walkInRoute,
     cashierRoute,
+    folioRoute,
+    groupsRoute,
+    groupRoute,
+    companiesRoute,
+    cityLedgerRoute,
+    agingRoute,
+    cityLedgerAccountRoute,
   ]),
 ]);
 

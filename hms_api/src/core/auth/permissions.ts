@@ -37,6 +37,10 @@ export const FEATURES = [
   'stay',
   'folio',
   'cashier_shift',
+  // perusahaan, grup, city ledger
+  'company',
+  'group',
+  'city_ledger',
 ] as const;
 export type Feature = (typeof FEATURES)[number];
 
@@ -84,6 +88,9 @@ export const FEATURE_LABELS: Record<Feature, I18n> = {
   stay: { id: 'Check-in / Check-out', en: 'Check-in / Check-out' },
   folio: { id: 'Folio & Pembayaran', en: 'Folio & Payments' },
   cashier_shift: { id: 'Shift Kasir', en: 'Cashier Shift' },
+  company: { id: 'Perusahaan & Travel Agent', en: 'Companies & Travel Agents' },
+  group: { id: 'Grup & Block Kamar', en: 'Groups & Room Blocks' },
+  city_ledger: { id: 'City Ledger (Piutang)', en: 'City Ledger (Receivables)' },
 };
 
 export const ACTION_LABELS: Record<Action, I18n> = {
@@ -105,6 +112,8 @@ export const APPROVAL_ACTIONS = {
   'folio.refund': { id: 'Refund ke tamu', en: 'Guest refund' },
   'rate.override': { id: 'Ubah harga kamar di bawah rate', en: 'Room rate override' },
   'ar.write_off': { id: 'Write-off piutang', en: 'Receivable write-off' },
+  'ar.adjust': { id: 'Credit note city ledger', en: 'City ledger credit note' },
+  'ar.creditOverride': { id: 'Transfer CL melebihi credit limit', en: 'City ledger transfer over credit limit' },
   'purchase.approve': { id: 'Setujui purchase order', en: 'Approve purchase order' },
 } as const satisfies Record<string, I18n>;
 export type ApprovalAction = keyof typeof APPROVAL_ACTIONS;

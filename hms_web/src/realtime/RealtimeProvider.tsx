@@ -42,11 +42,17 @@ export function queryKeysFor(e: HmsEvent): unknown[][] {
     case 'numbering':
       return [['settings']];
     case 'reservation':
-      return [['reservations'], ['reservation'], ['availability'], ['stays']];
+      return [['reservations'], ['reservation'], ['availability'], ['stays'], ['groups'], ['group']];
     case 'stay':
-      return [['stays'], ['rooms']];
+      return [['stays'], ['rooms'], ['routes']];
     case 'folio':
-      return [['folio'], ['folios'], ['stays']];
+      return [['folio'], ['folios'], ['stays'], ['group']];
+    case 'group':
+      return [['groups'], ['group'], ['availability']];
+    case 'company':
+      return [['companies'], ['ar']];
+    case 'ar':
+      return [['ar'], ['companies'], ['folio'], ['cashier-shift']];
     case 'cashier_shift':
       return [['cashier-shift']];
     case 'rate_plan':

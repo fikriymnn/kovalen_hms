@@ -90,3 +90,27 @@ export async function postFolioLine(tx: Tx, input: PostLineInput) {
   });
   return { id, total, journal: posted.journal };
 }
+
+const CHARGE_ROUTE_GROUPS = new Set(['ROOM', 'FNB', 'OTHER_REVENUE', 'PAID_OUT']);
+
+/**
+ * Routing instruction: folio tujuan untuk tagihan dari kamar `reservationRoomId`.
+ * Route aktif pertama yang cocok dan folio tujuannya masih OPEN; null = tetap di folio asal.
+ * Hanya satu lompatan (route folio tujuan tidak ikut diterapkan).
+ */
+export async function routeFor(
+  db: Db | Tx,
+  reservationRoomId: string | null,
+  fromFolioId: string,
+  code: { id: string; group: string },
+): Promise<{ id: string; number: string } | null> {
+  if (!reservationRoomId || !CHARGE_ROUTE_GROUPS.has(code.group)) return null;
+  const routes = await db.folioRoute.findMany({ where: { reservationRoomId, isActive: true }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
+  for (const r of routes) {
+    const match = r.scope === 'ALL' || (r.scope === 'ROOM' && code.group === 'ROOM') || (r.scope === 'CODES' && r.transactionCodeIds.includes(code.id));
+    if (!match || r.targetFolioId === fromFolioId) continue;
+    const target = await db.folio.findUnique({ where: { id: r.targetFolioId }, select: { id: true, number: true, status: true } });
+    if (target?.status === 'OPEN') return { id: target.id, number: target.number };
+  }
+  return null;
+}

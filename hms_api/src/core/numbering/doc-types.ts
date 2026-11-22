@@ -5,6 +5,8 @@ export const DOC_TYPES = {
   RESERVATION: { label: { id: 'Reservasi', en: 'Reservation' }, default: { pattern: 'RSV/{PROP}/{YY}{MM}/{SEQ:5}', reset: 'MONTHLY' } },
   FOLIO: { label: { id: 'Folio', en: 'Folio' }, default: { pattern: 'FO/{PROP}/{YY}{MM}/{SEQ:5}', reset: 'MONTHLY' } },
   INVOICE: { label: { id: 'Invoice', en: 'Invoice' }, default: { pattern: 'INV/{PROP}/{YY}{MM}/{SEQ:5}', reset: 'MONTHLY' } },
+  AR_INVOICE: { label: { id: 'Invoice City Ledger', en: 'City Ledger Invoice' }, default: { pattern: 'AR/{PROP}/{YY}{MM}/{SEQ:5}', reset: 'MONTHLY' } },
+  GROUP: { label: { id: 'Grup', en: 'Group' }, default: { pattern: 'GRP/{PROP}/{YY}/{SEQ:4}', reset: 'YEARLY' } },
   RECEIPT: { label: { id: 'Kuitansi', en: 'Receipt' }, default: { pattern: 'RCP/{PROP}/{YY}{MM}/{SEQ:5}', reset: 'MONTHLY' } },
   DEPOSIT: { label: { id: 'Deposit', en: 'Deposit' }, default: { pattern: 'DEP/{PROP}/{YY}{MM}/{SEQ:4}', reset: 'MONTHLY' } },
   REFUND: { label: { id: 'Refund', en: 'Refund' }, default: { pattern: 'RFD/{PROP}/{YY}{MM}/{SEQ:4}', reset: 'MONTHLY' } },

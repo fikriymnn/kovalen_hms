@@ -4,9 +4,9 @@ import { auditFieldsSchema, codeSchema, i18nTextSchema, versionSchema, isActiveS
 
 export const TAX_BASES = ['NET', 'NET_PLUS_PREVIOUS'] as const;
 export const ROUNDINGS = ['HALF_UP', 'UP', 'DOWN'] as const;
-export const TRX_GROUPS = ['ROOM', 'FNB', 'OTHER_REVENUE', 'ALLOWANCE', 'PAYMENT', 'DEPOSIT', 'PAID_OUT', 'TRANSFER'] as const;
+export const TRX_GROUPS = ['ROOM', 'FNB', 'OTHER_REVENUE', 'ALLOWANCE', 'PAYMENT', 'DEPOSIT', 'PAID_OUT', 'TRANSFER', 'AR_PAYMENT', 'AR_ADJUSTMENT'] as const;
 /** Grup tanpa pajak: perpindahan uang, bukan penjualan */
-export const UNTAXED_GROUPS = new Set(['PAYMENT', 'DEPOSIT', 'PAID_OUT', 'TRANSFER']);
+export const UNTAXED_GROUPS = new Set(['PAYMENT', 'DEPOSIT', 'PAID_OUT', 'TRANSFER', 'AR_PAYMENT', 'AR_ADJUSTMENT']);
 
 const date = z.iso.date().meta({ example: '2027-01-01' });
 const i18n = z.object({ id: z.string(), en: z.string().optional() });
@@ -62,6 +62,7 @@ export const trxShape = {
   group: z.enum(TRX_GROUPS),
   departmentId: z.uuid().nullable(),
   priceIncludesTax: z.boolean().meta({ description: 'true = harga input sudah termasuk service & pajak (nett)' }),
+  arTransfer: z.boolean().meta({ description: 'Hanya grup PAYMENT: memindahkan saldo folio ke city ledger (wajib pilih akun AR)' }),
   sortOrder: z.number().int().min(0).max(999),
 };
 
@@ -70,6 +71,7 @@ export const createTrxBodySchema = z
     ...trxShape,
     departmentId: trxShape.departmentId.optional(),
     priceIncludesTax: trxShape.priceIncludesTax.default(false),
+    arTransfer: trxShape.arTransfer.default(false),
     sortOrder: trxShape.sortOrder.default(0),
   })
   .meta({ id: 'CreateTransactionCodeRequest' });
@@ -83,6 +85,7 @@ export const updateTrxBodySchema = z
     group: trxShape.group.optional(),
     departmentId: trxShape.departmentId.optional(),
     priceIncludesTax: trxShape.priceIncludesTax.optional(),
+    arTransfer: trxShape.arTransfer.optional(),
     sortOrder: trxShape.sortOrder.optional(),
   })
   .refine((v) => Object.keys(v).length > 1, { message: 'Minimal satu field diubah' })
@@ -94,6 +97,7 @@ export const trxViewSchema = z
   .object({
     ...auditFieldsSchema,
     ...trxShape,
+    isCash: z.boolean().meta({ description: 'Pembayaran tunai (dihitung di laci kasir)' }),
     taxes: z.array(z.object({ id: z.uuid(), code: z.string(), name: i18n, sequence: z.number().int() })),
     postingRules: z.array(
       z.object({

@@ -56,6 +56,10 @@ Ringkasan untuk memulai sesi kerja baru tanpa membaca ulang seluruh kode. Perbar
   - `postTransaction(tx, { code, amount, date, … })`: pajak dihitung lewat transaction code + posting rule, jurnal double-entry dibuat otomatis.
   - Jurnal manual: `postJournal` / `reverseJournal`.
   - Jurnal hanya bisa masuk ke periode yang OPEN (dijaga trigger).
+- **City ledger (AR):** pembayaran folio dengan kode `arTransfer` (CL) wajib `arAccountId` → invoice AR dibuat di transaksi yang sama (`assertTransferAllowed` + `createFolioInvoice`). Saldo akun dihitung saat dibaca (`accountBalances`); perubahan saldo satu akun dikunci `lockArAccount`. Kode transaksi grup `AR_PAYMENT` (pelunasan) dan `AR_ADJUSTMENT` (credit note).
+- **Routing:** `routeFor(db, reservationRoomId, fromFolioId, code)` menentukan folio tujuan tagihan (route aktif pertama yang cocok, satu lompatan). Wajib dipakai setiap posting tagihan kamar (manual, room charge, night audit). Route dibuat otomatis saat check-in dari `reservations.billing` (folio perusahaan) atau `reservation_groups.billing` (master folio).
+- **Rate kontrak:** rate plan `restricted` hanya lolos `priceLines` bila `companyId` punya kontrak (`company_rate_plans`) yang mencakup semua malam (`hasContract`).
+- **Block grup:** `assertAvailability(tx, propertyId, lines, { overbookingLimit, businessDate, excludeReservationId })`; baris boleh membawa `groupId`. Sisa block (block − pick-up) menahan inventori sampai `cutOffDate` (`groupHolds`, `heldByNight`).
 - **Realtime:** `queueEvent(res, { type: 'x.updated', propertyId, feature, payload })`. Event dikirim setelah respons 2xx. Di web, `queryKeysFor` di `RealtimeProvider.tsx` memetakan event ke query yang disegarkan.
 - **Dalam satu transaksi Prisma** query harus berurutan: tanpa `Promise.all` dan tanpa nested include (pg@9 menolak query paralel).
 - **Migrasi:** SQL ditulis manual dengan format persis Prisma. Pengaman (trigger, check, exclusion constraint) dan data awal ditaruh di migrasi `*_guards` terpisah.
@@ -81,11 +85,13 @@ Ringkasan untuk memulai sesi kerja baru tanpa membaca ulang seluruh kode. Perbar
 - **Pajak:** SERVICE 10%, PBJT 10% dari harga + service, PPN 11%.
 - **Kode transaksi:**
   - tagihan: RM, RMNS, FBF, FBB, MTG, LDY, TRP, RENT, ALWRM;
-  - pembayaran: CASH, CARD, QRIS, TRF, CL;
+  - pembayaran: CASH, CARD, QRIS, TRF, CL (transfer ke city ledger);
   - deposit: DEP, DEPTRF, DEPCARD, DEPQRIS;
-  - pemakaian deposit: DEPAPP.
+  - pemakaian deposit: DEPAPP;
+  - pelunasan city ledger: ARCASH, ARTRF, ARCARD, ARQRIS; credit note: ARADJ.
+- **Perusahaan demo (seed baru):** TLKM, BJBTOUR, PEMKOT + akun city ledger di kedua hotel.
 - **Akun penting:** 1100 Kas FO, 1200 Guest Ledger, 1210 City Ledger, 2110 Deposit Tamu, 2200 PBJT, 2240 Service, 4100 Pendapatan Kamar.
-- **Rate plan:** BAR, BB (+150 rb, termasuk sarapan), NRF (−10%, non-refundable).
+- **Rate plan:** BAR, BB (+150 rb, termasuk sarapan), NRF (−10%, non-refundable), CORP (−15%, kontrak; seed baru, TLKM).
 
 ## Status
 
@@ -97,11 +103,13 @@ Ringkasan untuk memulai sesi kerja baru tanpa membaca ulang seluruh kode. Perbar
 |---|---|---|
 | 1.1 | Profil tamu, rate plan (harga dasar, kalender, kebijakan batal/deposit), ketersediaan, reservasi (quote, buat/ubah, konfirmasi, batal + denda, assign kamar, deposit + jurnal, riwayat) | Selesai (API + web) |
 | 1.2 | Shift kasir, check-in/walk-in, folio (tagihan, pembayaran, void, pindah, refund), pindah kamar, ubah tanggal keluar, check-out, room charge manual, room rack dengan nama tamu | Selesai (API + web) |
-| 1.3 | Grup & profil perusahaan, city ledger / AR | Berikutnya |
-| 1.4 | Night audit: room charge otomatis, no-show, tutup hari, laporan | Belum |
+| 1.3 | Profil perusahaan/TA, akun city ledger (limit, termin, hold), transfer CL → invoice AR, pembayaran + alokasi, credit note, statement, aging; grup (block, pick-up, cut-off, rooming list CSV/tempel, master folio, batal) | Selesai (API + web) |
+| 1.3b | Routing instruction (manual + otomatis dari billing reservasi/grup), rate kontrak perusahaan (restricted), folio denda batal (non-tamu, deposit dipakai) | Selesai (API + web) |
+| 1.4 | Night audit: room charge otomatis, no-show, tutup hari, laporan; check-in grup sekaligus | Berikutnya |
 
 Catatan terbuka:
-- Denda batal baru dicatat di reservasi; penagihannya menunggu folio non-tamu / AR (1.3).
+- No-show (1.4) memakai `penaltyFolio` yang sama (status NO_SHOW + `cancelPenalty`).
+- Write-off piutang (`ar.write_off`) dan PDF invoice/statement belum ada (statement dicetak dari browser).
 - Koreksi transaksi setelah night audit (adjustment/rebate `folio.rebate`) belum ada.
 - Form reservasi: semua kamar satu tanggal (API sudah mendukung tanggal per kamar).
 - Pindah kamar beda tipe belum mengecek ketersediaan tipe tujuan.

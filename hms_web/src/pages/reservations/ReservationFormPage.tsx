@@ -13,6 +13,8 @@ import { api, isApiError, unwrap } from '../../api/client';
 import { can, type AccessibleProperty } from '../../auth/AuthProvider';
 import { useToast } from '../../components/Toaster';
 import { Button, Field, Input, Kbd, Select, Spinner, Textarea } from '../../components/ui';
+import { useCompanies, useCompanyContracts } from '../../lib/ar';
+import { useGroups } from '../../lib/groups';
 import { usePropertyFromRoute } from '../../lib/property';
 import { formatDate, ph, useBusinessDate, useRooms, useRoomTypes } from '../../lib/queries';
 import { HK_CODE } from '../../lib/rack';
@@ -51,6 +53,9 @@ interface FormState {
   status: 'CONFIRMED' | 'TENTATIVE';
   source: ReservationSource;
   channelRef: string;
+  companyId: string;
+  groupId: string;
+  billing: Reservation['billing'];
   notes: string;
   specialRequests: string;
   lines: Line[];
@@ -71,7 +76,7 @@ function useDebounced<T>(value: T, ms = 300): T {
 export function NewReservationPage() {
   const property = usePropertyFromRoute();
   const bd = useBusinessDate(property.id).data?.businessDate;
-  const search = useSearch({ strict: false }) as { arrival?: string; roomTypeId?: string };
+  const search = useSearch({ strict: false }) as { arrival?: string; roomTypeId?: string; groupId?: string };
   if (!bd) return <PageLoading />;
   const arrival = search.arrival && isYmd(search.arrival) && search.arrival >= bd ? search.arrival : bd;
   const initial: FormState = {
@@ -81,6 +86,9 @@ export function NewReservationPage() {
     status: 'CONFIRMED',
     source: 'PHONE',
     channelRef: '',
+    companyId: '',
+    groupId: search.groupId ?? '',
+    billing: 'GUEST_PAYS',
     notes: '',
     specialRequests: '',
     lines: [{ key: newKey(), roomTypeId: search.roomTypeId ?? '', ratePlanId: '', adults: 2, children: 0, guestName: '', roomId: null, manual: '' }],
@@ -100,6 +108,9 @@ export function WalkInPage() {
     status: 'CONFIRMED',
     source: 'WALK_IN',
     channelRef: '',
+    companyId: '',
+    groupId: '',
+    billing: 'GUEST_PAYS',
     notes: '',
     specialRequests: '',
     lines: [{ key: newKey(), roomTypeId: '', ratePlanId: '', adults: 2, children: 0, guestName: '', roomId: null, manual: '' }],
@@ -121,6 +132,9 @@ export function EditReservationPage() {
     status: r.status === 'TENTATIVE' ? 'TENTATIVE' : 'CONFIRMED',
     source: r.source,
     channelRef: r.channelRef ?? '',
+    companyId: r.company?.id ?? '',
+    groupId: r.group?.id ?? '',
+    billing: r.billing,
     notes: r.notes ?? '',
     specialRequests: r.specialRequests ?? '',
     lines: r.rooms.map((l) => ({
@@ -158,13 +172,20 @@ function ReservationForm({ property, businessDate, initial, existing, walkIn = f
   const canOverride = can(property, 'reservation:approve');
 
   const types = useRoomTypes(property.id);
+  const companies = useCompanies(property.id, '', false, !walkIn && can(property, 'company:read')).data ?? [];
+  const canPickGroup = !walkIn && !existing && can(property, 'group:read');
+  const groups = (useGroups(property.id, { from: businessDate }, canPickGroup).data?.items ?? []).filter((g) => g.status !== 'CANCELLED');
   const allRooms = useRooms(property.id, false, walkIn);
   const plans = useRatePlans(property.id);
   const departure = f.nights >= 1 && isYmd(f.arrival) ? addDays(f.arrival, f.nights) : '';
   const avail = useAvailability(property.id, f.arrival, departure);
 
   // nilai awal: rate plan & tipe kamar pertama
-  const firstPlan = plans.data?.[0]?.id ?? '';
+  const contracts = useCompanyContracts(property.id, f.companyId, can(property, 'company:read'));
+  const contractIds = new Set((contracts.data ?? []).map((c) => c.ratePlanId));
+  /** rate kontrak (restricted) hanya untuk perusahaan yang punya kontrak; plan yang sudah terpilih tetap tampil */
+  const plansFor = (current: string) => (plans.data ?? []).filter((p) => !p.restricted || contractIds.has(p.id) || p.id === current);
+  const firstPlan = (plans.data ?? []).find((p) => !p.restricted)?.id ?? '';
   const firstType = types.data?.[0]?.id ?? '';
   if ((firstPlan && f.lines.some((l) => !l.ratePlanId)) || (firstType && f.lines.some((l) => !l.roomTypeId))) {
     setF((s) => ({ ...s, lines: s.lines.map((l) => ({ ...l, ratePlanId: l.ratePlanId || firstPlan, roomTypeId: l.roomTypeId || firstType })) }));
@@ -214,10 +235,11 @@ function ReservationForm({ property, businessDate, initial, existing, walkIn = f
 
   const quoteKey = useDebounced(lineInputs, 250);
   const quote = useQuery({
-    queryKey: ['quote', property.id, quoteKey],
+    queryKey: ['quote', property.id, quoteKey, f.groupId, f.companyId],
     enabled: Boolean(quoteKey?.length),
     retry: false,
-    queryFn: async () => unwrap(await api.POST('/api/v1/reservations/quote', { params: { header: ph(property.id) }, body: { rooms: quoteKey! } })),
+    queryFn: async () =>
+      unwrap(await api.POST('/api/v1/reservations/quote', { params: { header: ph(property.id) }, body: { rooms: quoteKey!, ...(f.groupId ? { groupId: f.groupId } : {}), ...(f.companyId ? { companyId: f.companyId } : {}) } })),
   });
 
   const guestBody = () => {
@@ -244,6 +266,8 @@ function ReservationForm({ property, businessDate, initial, existing, walkIn = f
       const header = {
         source: f.source,
         channelRef: f.channelRef.trim() || null,
+        companyId: f.companyId || null,
+        billing: f.companyId ? f.billing : ('GUEST_PAYS' as const),
         notes: f.notes.trim() || null,
         specialRequests: f.specialRequests.trim() || null,
       };
@@ -263,7 +287,9 @@ function ReservationForm({ property, businessDate, initial, existing, walkIn = f
           }),
         );
       }
-      return unwrap(await api.POST('/api/v1/reservations', { params: { header: ph(property.id) }, body: { ...guest, status: f.status, ...header, rooms: lineInputs } }));
+      return unwrap(
+        await api.POST('/api/v1/reservations', { params: { header: ph(property.id) }, body: { ...guest, status: f.status, ...header, groupId: f.groupId || null, rooms: lineInputs } }),
+      );
     },
     onSuccess: (r) => {
       toast({ title: t('rsv.form.saved', { number: r.number }), kind: 'ok' });
@@ -399,9 +425,9 @@ function ReservationForm({ property, businessDate, initial, existing, walkIn = f
                     </Field>
                     <Field label={t('rsv.form.ratePlan')} htmlFor={`p-${l.key}`} hint={plan?.includesBreakfast ? t('rsv.form.breakfast') : undefined}>
                       <Select id={`p-${l.key}`} value={l.ratePlanId} onChange={(e) => setLine(l.key, { ratePlanId: e.target.value })}>
-                        {(plans.data ?? []).map((p) => (
+                        {plansFor(l.ratePlanId).map((p) => (
                           <option key={p.id} value={p.id}>
-                            {p.code} · {textOf(p.name, lang)}
+                            {p.code} · {textOf(p.name, lang)}{p.restricted ? ` · ${t('rates.contractTag')}` : ''}
                           </option>
                         ))}
                       </Select>
@@ -470,6 +496,42 @@ function ReservationForm({ property, businessDate, initial, existing, walkIn = f
                   ))}
                 </Select>
               </Field>
+              )}
+              {canPickGroup && (
+                <Field label={t('rsv.form.group')} htmlFor="f-group" hint={f.groupId ? t('rsv.form.groupHint') : undefined}>
+                  <Select
+                    id="f-group"
+                    value={f.groupId}
+                    onChange={(e) => {
+                      const g = groups.find((x) => x.id === e.target.value);
+                      setF({ ...f, groupId: e.target.value, companyId: f.companyId || g?.company?.id || '' });
+                    }}
+                  >
+                    <option value="">{t('rsv.form.noGroup')}</option>
+                    {groups.map((g) => <option key={g.id} value={g.id}>{g.number} · {g.name}</option>)}
+                  </Select>
+                </Field>
+              )}
+              {existing?.group && (
+                <Field label={t('rsv.form.group')} htmlFor="f-group-ro">
+                  <Input id="f-group-ro" disabled value={`${existing.group.number} · ${existing.group.name}`} />
+                </Field>
+              )}
+              {!walkIn && can(property, 'company:read') && (
+                <Field label={t('rsv.form.company')} htmlFor="f-company">
+                  <Select id="f-company" value={f.companyId} onChange={(e) => setF({ ...f, companyId: e.target.value })}>
+                    <option value="">{t('rsv.form.noCompany')}</option>
+                    {companies.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.name}</option>)}
+                    {f.companyId && !companies.some((c) => c.id === f.companyId) && existing?.company && <option value={existing.company.id}>{existing.company.code} · {existing.company.name}</option>}
+                  </Select>
+                </Field>
+              )}
+              {!walkIn && can(property, 'company:read') && f.companyId && (
+                <Field label={t('rsv.form.billing')} htmlFor="f-billing" hint={f.billing !== 'GUEST_PAYS' ? t('rsv.form.billingHint') : undefined}>
+                  <Select id="f-billing" value={f.billing} onChange={(e) => setF({ ...f, billing: e.target.value as FormState['billing'] })}>
+                    {(['GUEST_PAYS', 'ROOM_TO_COMPANY', 'ALL_TO_COMPANY'] as const).map((b) => <option key={b} value={b}>{t(`rsv.form.billing_.${b}`)}</option>)}
+                  </Select>
+                </Field>
               )}
               {!walkIn && (
               <Field label={t('rsv.form.channelRef')} htmlFor="f-ref">

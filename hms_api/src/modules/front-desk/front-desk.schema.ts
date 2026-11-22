@@ -48,6 +48,7 @@ export const changeDepartureSchema = z
 export const STAY_VIEWS = ['in_house', 'arrivals', 'departures'] as const;
 export const stayQuerySchema = z.object({ view: z.enum(STAY_VIEWS).default('in_house') });
 
+export const FOLIO_TYPES = ['GUEST', 'MASTER', 'NON_GUEST'] as const;
 const folioBrief = z.object({ id: z.uuid(), number: z.string(), name: z.string(), status: z.enum(['OPEN', 'CLOSED']), balance: z.string() });
 
 export const staySchema = z
@@ -79,6 +80,7 @@ export const createFolioSchema = z
 export const folioQuerySchema = z.object({
   reservationId: z.uuid().optional(),
   reservationRoomId: z.uuid().optional(),
+  groupId: z.uuid().optional(),
   status: z.enum(['OPEN', 'CLOSED']).optional(),
 });
 
@@ -92,8 +94,19 @@ export const chargeSchema = z
   .meta({ id: 'FolioChargeRequest' });
 
 export const paymentSchema = z
-  .object({ transactionCodeId: z.uuid(), amount: moneySchema, reference: text(60).nullable().optional() })
+  .object({
+    transactionCodeId: z.uuid(),
+    amount: moneySchema,
+    reference: text(60).nullable().optional(),
+    arAccountId: z.uuid().optional().meta({ description: 'Wajib untuk kode transfer city ledger (CL): akun AR tujuan' }),
+    overrideCreditLimit: z
+      .boolean()
+      .default(false)
+      .meta({ description: 'Lewati credit limit akun AR; butuh izin `city_ledger:approve` dan approval limit `ar.creditOverride`' }),
+  })
   .meta({ id: 'FolioPaymentRequest' });
+
+export const closeFolioSchema = z.object({ version: versionSchema }).meta({ id: 'CloseFolioRequest', description: 'Tutup master folio / folio non-tamu (saldo harus nol)' });
 
 export const refundSchema = z
   .object({ transactionCodeId: z.uuid(), amount: moneySchema, reason: z.string().trim().min(3).max(300) })
@@ -116,6 +129,7 @@ export const folioLineSchema = z.object({
   voidedBy: z.uuid().nullable(),
   transferred: z.boolean(),
   nightDate: ymd.nullable(),
+  arInvoice: z.object({ id: z.uuid(), number: z.string() }).nullable().meta({ description: 'Invoice city ledger dari transfer CL' }),
   createdAt: z.iso.datetime(),
   createdBy: z.string().nullable(),
 });
@@ -124,9 +138,11 @@ export const folioViewSchema = z
   .object({
     id: z.uuid(),
     number: z.string(),
+    type: z.enum(FOLIO_TYPES),
     name: z.string(),
     status: z.enum(['OPEN', 'CLOSED']),
     invoiceNumber: z.string().nullable(),
+    group: z.object({ id: z.uuid(), number: z.string(), name: z.string() }).nullable(),
     reservationId: z.uuid().nullable(),
     reservationRoomId: z.uuid().nullable(),
     room: z.string().nullable(),
@@ -137,7 +153,9 @@ export const folioViewSchema = z
   })
   .meta({ id: 'Folio' });
 
-export const folioListSchema = z.array(folioBrief.extend({ reservationRoomId: z.uuid().nullable(), invoiceNumber: z.string().nullable() })).meta({ id: 'FolioList' });
+export const folioListSchema = z
+  .array(folioBrief.extend({ type: z.enum(FOLIO_TYPES), reservationRoomId: z.uuid().nullable(), invoiceNumber: z.string().nullable() }))
+  .meta({ id: 'FolioList' });
 
 // ---------- Shift kasir ----------
 export const openShiftSchema = z.object({ openingCash: moneySchema.default('0') }).meta({ id: 'OpenShiftRequest' });

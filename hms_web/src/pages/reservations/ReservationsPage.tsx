@@ -156,6 +156,7 @@ export function ReservationsPage() {
                     <span className="font-medium">{r.guest.fullName}</span>
                     {r.guest.isVip && <span className="ml-1.5 rounded-sm bg-accent px-1 text-[10px] font-semibold text-white">{t('rsv.vip')}</span>}
                     {r.guest.phone && <span className="num ml-2 text-xs text-muted">{r.guest.phone}</span>}
+                    {(r.group || r.company) && <span className="ml-2 text-xs text-muted">{r.group ? r.group.number : r.company?.name}</span>}
                   </td>
                   <td className="num border-b border-line-soft px-3 whitespace-nowrap">
                     {formatDate(r.arrivalDate, lang, false)} – {formatDate(r.departureDate, lang, false)}

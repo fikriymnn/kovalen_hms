@@ -21,6 +21,7 @@ import {
   previewResultSchema,
   putRulesBodySchema,
   putTaxesBodySchema,
+  TRX_GROUPS,
   trxViewSchema,
   UNTAXED_GROUPS,
   updateTrxBodySchema,
@@ -57,7 +58,7 @@ export const transactionCodeResource: CrudResource<any, any, any> = {
   delegate: (db: Db | Tx) => db.transactionCode,
   createSchema: createTrxBodySchema,
   updateSchema: updateTrxBodySchema,
-  querySchema: z.object({ group: z.enum(['ROOM', 'FNB', 'OTHER_REVENUE', 'ALLOWANCE', 'PAYMENT', 'DEPOSIT', 'PAID_OUT', 'TRANSFER']).optional() }),
+  querySchema: z.object({ group: z.enum(TRX_GROUPS).optional() }),
   viewSchema: trxViewSchema,
   orderBy: [{ sortOrder: 'asc' }, { code: 'asc' }],
   include: {
@@ -68,6 +69,9 @@ export const transactionCodeResource: CrudResource<any, any, any> = {
   present: presentTrx,
   validate: async ({ db, property }, data, current) => {
     await assertReference(db.department, data.departmentId, property.propertyId, 'departmentId', current?.departmentId);
+    const group = (data.group ?? current?.group) as string | undefined;
+    const arTransfer = (data.arTransfer ?? current?.arTransfer) as boolean | undefined;
+    if (arTransfer && group !== 'PAYMENT') throw new AppError(400, 'AR_TRANSFER_GROUP_INVALID');
     if (current && data.group && UNTAXED_GROUPS.has(data.group)) {
       const taxed = await db.transactionCodeTax.count({ where: { transactionCodeId: current.id as string } });
       if (taxed > 0) throw new AppError(409, 'TAX_NOT_ALLOWED', undefined, { group: data.group }, { group: data.group });

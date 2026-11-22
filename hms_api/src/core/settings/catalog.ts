@@ -54,6 +54,14 @@ export const SETTINGS = {
     schema: z.boolean(),
     default: true,
   }),
+  cancellationChargeCode: def({
+    key: 'frontOffice.cancellationChargeCode',
+    group: 'frontOffice',
+    label: { id: 'Kode transaksi denda batal / no-show', en: 'Cancellation / no-show charge code' },
+    description: { id: 'Dipakai saat menagih denda lewat folio non-tamu', en: 'Used when billing the penalty on a non-guest folio' },
+    schema: z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9_-]{0,19}$/),
+    default: 'RMNS',
+  }),
   holdUnguaranteedUntil: def({
     key: 'reservation.holdUnguaranteedUntil',
     group: 'reservation',

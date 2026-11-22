@@ -17,6 +17,9 @@ import { ratePlanRoutes } from './modules/reservations/rate-plans.js';
 import { availabilityRoutes, reservationRoutes } from './modules/reservations/reservations.routes.js';
 import { folioLineRoutes, folioRoutes } from './modules/front-desk/folios.js';
 import { shiftRoutes } from './modules/front-desk/shifts.js';
+import { companyRoutes } from './modules/companies/companies.js';
+import { cityLedgerRoutes } from './modules/city-ledger/city-ledger.routes.js';
+import { groupRoutes } from './modules/groups/groups.js';
 import { stayRoutes } from './modules/front-desk/stays.js';
 import { licenseGuard, roomLimitGuard } from './core/license/license.middleware.js';
 import { LicenseService } from './core/license/license.service.js';
@@ -99,6 +102,9 @@ export function apiRoutes(deps: Pick<Dependencies, 'probes' | 'prisma'>, tokens:
   router.use('/folios', folioRoutes(deps.prisma, tokens, access));
   router.use('/folio-lines', folioLineRoutes(deps.prisma, tokens, access));
   router.use('/cashier-shifts', shiftRoutes(deps.prisma, tokens, access));
+  router.use('/companies', companyRoutes(deps.prisma, tokens, access));
+  router.use('/groups', groupRoutes(deps.prisma, tokens, access));
+  router.use('/ar', cityLedgerRoutes(deps.prisma, tokens, access));
 
   return router;
 }

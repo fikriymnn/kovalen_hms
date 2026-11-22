@@ -67,6 +67,7 @@ export function RatePlansPage() {
                 <span className="flex items-center gap-1.5">
                   <span className="font-mono text-xs font-semibold">{p.code}</span>
                   {p.includesBreakfast && <Coffee size={12} className="text-muted" aria-label={t('rates.breakfast')} />}
+                  {p.restricted && <span className="rounded-sm border border-line px-1 text-[10px] text-fg-2">{t('rates.contractTag')}</span>}
                   {!p.isActive && <span className="text-[11px]">({t('rates.inactiveTag')})</span>}
                 </span>
                 <span className="font-medium">{textOf(p.name, lang)}</span>
@@ -132,6 +133,7 @@ function GeneralForm({ property, plan, canEdit, onSaved }: { property: Accessibl
     deposit: plan?.deposit ?? ('NONE' as Policy),
     depositPercent: plan?.depositPercent ? String(Number(plan.depositPercent)) : '',
     isActive: plan?.isActive ?? true,
+    restricted: plan?.restricted ?? false,
   });
   const [error, setError] = useState<string | null>(null);
   const trxId = v.transactionCodeId || codes.data?.find((c) => c.code === 'RM')?.id || codes.data?.[0]?.id || '';
@@ -151,6 +153,7 @@ function GeneralForm({ property, plan, canEdit, onSaved }: { property: Accessibl
         deposit: v.deposit,
         depositPercent: v.deposit === 'PERCENT' ? v.depositPercent : null,
         sortOrder: plan?.sortOrder ?? 0,
+        restricted: v.restricted,
       };
       if (plan) {
         return unwrap(await api.PATCH('/api/v1/rate-plans/{id}', { params: { header: ph(property.id), path: { id: plan.id } }, body: { version: plan.version, ...body, isActive: v.isActive } }));
@@ -197,6 +200,9 @@ function GeneralForm({ property, plan, canEdit, onSaved }: { property: Accessibl
         </Field>
         <label className="flex items-center gap-2 self-end pb-2">
           <input type="checkbox" disabled={ro} checked={v.includesBreakfast} onChange={(e) => set({ includesBreakfast: e.target.checked })} /> {t('rates.breakfast')}
+        </label>
+        <label className="flex items-center gap-2 self-end pb-2" title={t('rates.restrictedHint')}>
+          <input type="checkbox" disabled={ro} checked={v.restricted} onChange={(e) => set({ restricted: e.target.checked })} /> {t('rates.restricted')}
         </label>
       </div>
 

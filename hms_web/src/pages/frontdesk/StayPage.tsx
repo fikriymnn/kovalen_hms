@@ -1,37 +1,39 @@
 /**
  * Kamar menginap: folio (tagihan, pembayaran, void, pindah), pindah kamar, ubah tanggal keluar, check-out.
  */
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { clsx } from 'clsx';
-import { ArrowLeft, ArrowRightLeft, BedDouble, CalendarClock, CreditCard, HandCoins, LogOut, Plus, Receipt, Undo2 } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRightLeft, ArrowUp, BedDouble, CalendarClock, CreditCard, HandCoins, LogOut, Plus, Receipt, Route, Trash2, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, isApiError, unwrap } from '../../api/client';
 import { can, type AccessibleProperty } from '../../auth/AuthProvider';
 import { useToast } from '../../components/Toaster';
 import { Button, Dialog, Field, Input, Select, Spinner } from '../../components/ui';
-import { useAllCodes, useCurrentShift, useFolio, useFolios, type Folio, type FolioLine } from '../../lib/frontdesk';
+import { useArAccounts } from '../../lib/ar';
+import { useAllCodes, useCurrentShift, useFolio, useFolios, useStays, type Folio, type FolioLine } from '../../lib/frontdesk';
+import { useGroup } from '../../lib/groups';
 import { usePropertyFromRoute } from '../../lib/property';
 import { formatDate, ph, useBusinessDate, useRooms } from '../../lib/queries';
 import { addDays, money, parseMoney, textOf, useReservation, type Reservation } from '../../lib/reservations';
 import { StatusChip } from '../reservations/ReservationsPage';
 
 type Line = Reservation['rooms'][number];
-type DialogKind = 'charge' | 'payment' | 'refund' | 'newFolio' | 'move' | 'departure' | 'checkout' | { void: FolioLine } | { transfer: FolioLine } | null;
+type DialogKind = 'charge' | 'payment' | 'refund' | 'newFolio' | 'move' | 'departure' | 'checkout' | 'routing' | { void: FolioLine } | { transfer: FolioLine } | null;
 
 const CHARGE_GROUPS = new Set(['ROOM', 'FNB', 'OTHER_REVENUE', 'PAID_OUT']);
 
-function useRefresh(reservationId: string) {
+export function useRefresh(reservationId: string | null) {
   const queryClient = useQueryClient();
   return () => {
-    for (const k of [['reservation', reservationId], ['folios'], ['folio'], ['stays'], ['rooms'], ['cashier-shift'], ['reservations'], ['availability']]) {
+    for (const k of [['reservation', reservationId], ['folios'], ['folio'], ['stays'], ['rooms'], ['cashier-shift'], ['reservations'], ['availability'], ['ar'], ['group']]) {
       void queryClient.invalidateQueries({ queryKey: k });
     }
   };
 }
 
-const errText = (e: unknown, fallback: string) => (isApiError(e) ? e.message : fallback);
+export const errText = (e: unknown, fallback: string) => (isApiError(e) ? e.message : fallback);
 
 export function StayPage() {
   const { t } = useTranslation();
@@ -77,6 +79,7 @@ function Stay({ property, r, line }: { property: AccessibleProperty; r: Reservat
         </div>
         {canStay && (
           <div className="flex flex-wrap gap-2">
+            {can(property, 'folio:read') && <Button onClick={() => setDialog('routing')}><Route size={14} /> {t('stay.routing')}</Button>}
             <Button onClick={() => setDialog('move')}><BedDouble size={14} /> {t('stay.moveRoom')}</Button>
             <Button onClick={() => setDialog('departure')}><CalendarClock size={14} /> {t('stay.changeDeparture')}</Button>
             <Button variant={totalBalance === 0 ? 'primary' : 'secondary'} onClick={() => setDialog('checkout')}><LogOut size={14} /> {t('stay.checkOut')}</Button>
@@ -129,6 +132,7 @@ function Stay({ property, r, line }: { property: AccessibleProperty; r: Reservat
       {dialog === 'refund' && folio.data && <RefundDialog property={property} folio={folio.data} reservationId={r.id} onClose={close} />}
       {dialog === 'newFolio' && <NewFolioDialog property={property} reservationId={r.id} lineId={line.id} onCreated={setSelected} onClose={close} />}
       {dialog === 'move' && <MoveDialog property={property} r={r} line={line} onClose={close} />}
+      {dialog === 'routing' && <RoutingDialog property={property} r={r} line={line} ownFolios={folios.data ?? []} onClose={close} />}
       {dialog === 'departure' && <DepartureDialog property={property} r={r} line={line} onClose={close} />}
       {dialog === 'checkout' && <CheckOutDialog property={property} r={r} line={line} balance={totalBalance} onClose={close} />}
       {dialog && typeof dialog === 'object' && 'void' in dialog && <VoidDialog property={property} reservationId={r.id} line={dialog.void} onClose={close} />}
@@ -139,7 +143,7 @@ function Stay({ property, r, line }: { property: AccessibleProperty; r: Reservat
   );
 }
 
-function FolioTable({ folio, canFix, hasOthers, onVoid, onTransfer }: { folio: Folio; canFix: boolean; hasOthers: boolean; onVoid: (l: FolioLine) => void; onTransfer: (l: FolioLine) => void }) {
+export function FolioTable({ folio, canFix, hasOthers, onVoid, onTransfer }: { folio: Folio; canFix: boolean; hasOthers: boolean; onVoid: (l: FolioLine) => void; onTransfer: (l: FolioLine) => void }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === 'en' ? 'en' : 'id';
   const bal = Number(folio.totals.balance);
@@ -179,6 +183,7 @@ function FolioTable({ folio, canFix, hasOthers, onVoid, onTransfer }: { folio: F
                     {l.reference && <span className="ml-1.5 text-xs text-muted">· {l.reference}</span>}
                     {l.voidedBy && <span className="ml-1.5 rounded-sm bg-danger-bg px-1 text-[10px] text-danger">{t('stay.voided')}</span>}
                     {l.transferred && <span className="ml-1.5 rounded-sm bg-raised px-1 text-[10px]">{t('stay.transferred')}</span>}
+                    {l.arInvoice && <span className="ml-1.5 rounded-sm border border-line px-1 font-mono text-[10px] text-fg-2">{t('stay.arInvoice', { number: l.arInvoice.number })}</span>}
                     {l.createdBy && <span className="ml-1.5 text-[11px] text-muted opacity-0 transition-opacity group-hover:opacity-100">{l.createdBy}</span>}
                   </td>
                   <td className="num border-b border-line-soft px-2 text-right text-muted">{Number(l.taxAmount) ? money(l.taxAmount) : ''}</td>
@@ -214,11 +219,11 @@ function FolioTable({ folio, canFix, hasOthers, onVoid, onTransfer }: { folio: F
 }
 
 // ---------- Dialog ----------
-function ErrorBox({ error }: { error: string | null }) {
+export function ErrorBox({ error }: { error: string | null }) {
   return error ? <div role="alert" className="rounded border border-danger-line bg-danger-bg px-3 py-2 text-[#5C1520]">{error}</div> : null;
 }
 
-function ChargeDialog({ property, folio, reservationId, onClose }: { property: AccessibleProperty; folio: Folio; reservationId: string; onClose: () => void }) {
+export function ChargeDialog({ property, folio, reservationId, onClose }: { property: AccessibleProperty; folio: Folio; reservationId: string | null; onClose: () => void }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === 'en' ? 'en' : 'id';
   const toast = useToast();
@@ -240,7 +245,7 @@ function ChargeDialog({ property, folio, reservationId, onClose }: { property: A
       ),
     onSuccess: (f) => {
       const last = f.lines.at(-1);
-      toast({ title: t('stay.chargeOk', { amount: money(last?.amount) }), kind: 'ok' });
+      toast({ title: t('stay.chargeOk', { amount: money(last?.amount) }), ...(f.id !== folio.id ? { body: t('stay.routedTo', { folio: `${f.number} · ${f.name}` }) } : {}), kind: 'ok' });
       refresh();
       onClose();
     },
@@ -276,7 +281,7 @@ function ChargeDialog({ property, folio, reservationId, onClose }: { property: A
   );
 }
 
-function PaymentDialog({ property, folio, reservationId, onClose }: { property: AccessibleProperty; folio: Folio; reservationId: string; onClose: () => void }) {
+export function PaymentDialog({ property, folio, reservationId, onClose, defaultArAccountId }: { property: AccessibleProperty; folio: Folio; reservationId: string | null; onClose: () => void; defaultArAccountId?: string | null }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === 'en' ? 'en' : 'id';
   const toast = useToast();
@@ -287,15 +292,29 @@ function PaymentDialog({ property, folio, reservationId, onClose }: { property: 
   const balance = Number(folio.totals.balance);
   const [amount, setAmount] = useState(balance > 0 ? String(balance) : '');
   const [reference, setReference] = useState('');
+  const [arAccountId, setArAccountId] = useState(defaultArAccountId ?? '');
+  const [override, setOverride] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const selected = codeId || codes[0]?.id || '';
+  const code = codes.find((c) => c.id === selected);
+  const isCl = Boolean(code?.arTransfer);
+  const accounts = useArAccounts(property.id, {}, isCl && can(property, 'city_ledger:read'));
+  const account = accounts.data?.find((a) => a.id === arAccountId);
   const parsed = parseMoney(amount);
+  const overLimit = Boolean(account && account.available !== null && parsed && Number(parsed) > Number(account.available));
+  const canOverride = can(property, 'city_ledger:approve');
   const save = useMutation({
     mutationFn: async () =>
       unwrap(
         await api.POST('/api/v1/folios/{id}/payments', {
           params: { header: ph(property.id), path: { id: folio.id } },
-          body: { transactionCodeId: selected, amount: parsed!, reference: reference.trim() || null },
+          body: {
+            transactionCodeId: selected,
+            amount: parsed!,
+            reference: reference.trim() || null,
+            overrideCreditLimit: isCl && overLimit && override,
+            ...(isCl ? { arAccountId } : {}),
+          },
         }),
       ),
     onSuccess: () => {
@@ -305,6 +324,7 @@ function PaymentDialog({ property, folio, reservationId, onClose }: { property: 
     },
     onError: (e) => setError(errText(e, t('errors.generic'))),
   });
+  const blocked = !selected || !parsed || Number(parsed) <= 0 || save.isPending || (isCl && (!account || account.creditHold || (overLimit && !override)));
   return (
     <Dialog
       title={`${t('stay.paymentTitle')} · ${folio.number}`}
@@ -312,7 +332,7 @@ function PaymentDialog({ property, folio, reservationId, onClose }: { property: 
       footer={
         <>
           <Button onClick={onClose}>{t('common.cancel')}</Button>
-          <Button variant="primary" disabled={!selected || !parsed || Number(parsed) <= 0 || save.isPending} onClick={() => save.mutate()}>{t('stay.payment')}</Button>
+          <Button variant="primary" disabled={blocked} onClick={() => save.mutate()}>{t('stay.payment')}</Button>
         </>
       }
     >
@@ -329,9 +349,31 @@ function PaymentDialog({ property, folio, reservationId, onClose }: { property: 
           ))}
         </Select>
       </Field>
+      {isCl && (
+        <Field
+          label={t('stay.arAccount')}
+          htmlFor="pay-ar"
+          hint={account ? (account.available === null ? t('stay.arNoLimit') : t('stay.arAvailable', { amount: money(account.available) })) : undefined}
+        >
+          <Select id="pay-ar" value={arAccountId} onChange={(e) => setArAccountId(e.target.value)}>
+            <option value="">{t('stay.arPick')}</option>
+            {(accounts.data ?? []).map((a) => (
+              <option key={a.id} value={a.id} disabled={a.creditHold}>
+                {a.code} · {a.company.name}{a.creditHold ? ` (${t('stay.arHold')})` : ''}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
       <Field label={t('stay.amount')} htmlFor="pay-amount" hint={balance > 0 ? `${t('stay.balance')}: ${money(balance)}` : undefined}>
-        <Input id="pay-amount" inputMode="numeric" className="num text-base" value={amount} invalid={Boolean(amount) && !parsed} onChange={(e) => setAmount(e.target.value)} />
+        <Input id="pay-amount" inputMode="numeric" className="num text-base" value={amount} invalid={(Boolean(amount) && !parsed) || overLimit} onChange={(e) => setAmount(e.target.value)} />
       </Field>
+      {isCl && overLimit && canOverride && (
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={override} onChange={(e) => setOverride(e.target.checked)} />
+          {t('stay.arOverride')}
+        </label>
+      )}
       <Field label={t('stay.reference')} htmlFor="pay-ref">
         <Input id="pay-ref" value={reference} onChange={(e) => setReference(e.target.value)} />
       </Field>
@@ -346,7 +388,7 @@ function RefundDialog({ property, folio, reservationId, onClose }: { property: A
   const toast = useToast();
   const refresh = useRefresh(reservationId);
   const shift = useCurrentShift(property.id);
-  const codes = (useAllCodes(property.id).data ?? []).filter((c) => c.group === 'PAYMENT');
+  const codes = (useAllCodes(property.id).data ?? []).filter((c) => c.group === 'PAYMENT' && !c.arTransfer);
   const credit = -Number(folio.totals.balance);
   const [codeId, setCodeId] = useState('');
   const [amount, setAmount] = useState(String(credit));
@@ -394,7 +436,7 @@ function RefundDialog({ property, folio, reservationId, onClose }: { property: A
   );
 }
 
-function VoidDialog({ property, reservationId, line, onClose }: { property: AccessibleProperty; reservationId: string; line: FolioLine; onClose: () => void }) {
+export function VoidDialog({ property, reservationId, line, onClose }: { property: AccessibleProperty; reservationId: string | null; line: FolioLine; onClose: () => void }) {
   const { t } = useTranslation();
   const toast = useToast();
   const refresh = useRefresh(reservationId);
@@ -618,6 +660,129 @@ function CheckOutDialog({ property, r, line, balance, onClose }: { property: Acc
         <p className="m-0 text-fg-2">{t('stay.checkOutReady')}</p>
       )}
       {bd && bd < line.departureDate && <p className="m-0 text-xs text-muted">{t('stay.checkOutEarly', { date: formatDate(line.departureDate, lang) })}</p>}
+      <ErrorBox error={error} />
+    </Dialog>
+  );
+}
+
+// ---------- Routing ----------
+type RouteDraft = { targetFolioId: string; scope: 'ROOM' | 'ALL' | 'CODES'; transactionCodeIds: string[] };
+
+function RoutingDialog({ property, r, line, ownFolios, onClose }: { property: AccessibleProperty; r: Reservation; line: Line; ownFolios: { id: string; number: string; name: string; status: string }[]; onClose: () => void }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === 'en' ? 'en' : 'id';
+  const toast = useToast();
+  const refresh = useRefresh(r.id);
+  const canEdit = can(property, 'folio:update');
+  const current = useQuery({
+    queryKey: ['routes', line.id],
+    queryFn: async () => unwrap(await api.GET('/api/v1/stays/{id}/routes', { params: { header: ph(property.id), path: { id: line.id } } })),
+  });
+  const stays = useStays(property.id, 'in_house');
+  const group = useGroup(property.id, r.group?.id ?? '');
+  const codes = (useAllCodes(property.id).data ?? []).filter((c) => CHARGE_GROUPS.has(c.group));
+  const [draft, setDraft] = useState<RouteDraft[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const rows: RouteDraft[] = draft ?? (current.data ?? []).map((x) => ({ targetFolioId: x.target.id, scope: x.scope, transactionCodeIds: x.transactionCodes.map((c) => c.id) }));
+
+  // folio tujuan: folio kamar ini, master folio grup, dan folio kamar in-house lain
+  const targets = new Map<string, string>();
+  for (const f of ownFolios) if (f.status === 'OPEN') targets.set(f.id, `${f.number} · ${f.name} (${t('stay.thisRoom')})`);
+  const master = group.data?.masterFolio;
+  if (master && master.status === 'OPEN') targets.set(master.id, `${master.number} · ${t('grp.detail.masterFolio')} ${group.data!.name}`);
+  for (const st of stays.data ?? []) {
+    if (st.id === line.id) continue;
+    for (const f of st.folios) if (f.status === 'OPEN') targets.set(f.id, `${f.number} · ${f.name}${st.room ? ` · ${t('fd.room')} ${st.room.number}` : ''}`);
+  }
+  for (const x of current.data ?? []) if (!targets.has(x.target.id)) targets.set(x.target.id, `${x.target.number} · ${x.target.name}`);
+  const firstTarget = [...targets.keys()].find((id) => id !== ownFolios[0]?.id) ?? '';
+
+  const set = (i: number, patch: Partial<RouteDraft>) => setDraft(rows.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  const move = (i: number, d: number) => {
+    const next = [...rows];
+    const [x] = next.splice(i, 1);
+    next.splice(i + d, 0, x!);
+    setDraft(next);
+  };
+  const valid = rows.every((x) => x.targetFolioId && (x.scope !== 'CODES' || x.transactionCodeIds.length > 0));
+  const save = useMutation({
+    mutationFn: async () => {
+      const rsv = unwrap(await api.GET('/api/v1/reservations/{id}', { params: { header: ph(property.id), path: { id: r.id } } }));
+      return unwrap(
+        await api.PUT('/api/v1/stays/{id}/routes', {
+          params: { header: ph(property.id), path: { id: line.id } },
+          body: { version: rsv.version, routes: rows.map((x) => ({ ...x, transactionCodeIds: x.scope === 'CODES' ? x.transactionCodeIds : [] })) },
+        }),
+      );
+    },
+    onSuccess: () => {
+      toast({ title: t('stay.routingOk'), kind: 'ok' });
+      refresh();
+      void current.refetch();
+      onClose();
+    },
+    onError: (e) => setError(errText(e, t('errors.generic'))),
+  });
+
+  return (
+    <Dialog
+      title={t('stay.routingTitle', { room: line.room?.number ?? '—' })}
+      width={640}
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>{canEdit ? t('common.cancel') : t('common.close')}</Button>
+          {canEdit && <Button variant="primary" disabled={!draft || !valid || save.isPending} onClick={() => save.mutate()}>{t('common.save')}</Button>}
+        </>
+      }
+    >
+      <p className="m-0 text-xs text-muted">{t('stay.routingHint')}</p>
+      {current.isPending && <Spinner label={t('common.loading')} />}
+      {!current.isPending && rows.length === 0 && <p className="m-0 text-fg-2">{t('stay.routingNone')}</p>}
+      {rows.map((x, i) => (
+        <div key={i} className="flex flex-col gap-2 rounded border border-line-soft p-3">
+          <div className="grid grid-cols-[1fr_170px_auto] items-end gap-2">
+            <Field label={t('stay.target')} htmlFor={`rt-target-${i}`}>
+              <Select id={`rt-target-${i}`} disabled={!canEdit} value={x.targetFolioId} onChange={(e) => set(i, { targetFolioId: e.target.value })}>
+                <option value="">—</option>
+                {[...targets].map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+              </Select>
+            </Field>
+            <Field label={t('stay.scope')} htmlFor={`rt-scope-${i}`}>
+              <Select id={`rt-scope-${i}`} disabled={!canEdit} value={x.scope} onChange={(e) => set(i, { scope: e.target.value as RouteDraft['scope'] })}>
+                {(['ROOM', 'ALL', 'CODES'] as const).map((s) => <option key={s} value={s}>{t(`stay.scope_.${s}`)}</option>)}
+              </Select>
+            </Field>
+            {canEdit && (
+              <span className="flex gap-1 pb-0.5">
+                <Button aria-label="up" disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={14} /></Button>
+                <Button aria-label="down" disabled={i === rows.length - 1} onClick={() => move(i, 1)}><ArrowDown size={14} /></Button>
+                <Button variant="danger" aria-label={t('rsv.form.remove')} onClick={() => setDraft(rows.filter((_, j) => j !== i))}><Trash2 size={14} /></Button>
+              </span>
+            )}
+          </div>
+          {x.scope === 'CODES' && (
+            <div className="flex flex-wrap gap-x-4 gap-y-1">
+              {codes.map((c) => (
+                <label key={c.id} className="flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    disabled={!canEdit}
+                    checked={x.transactionCodeIds.includes(c.id)}
+                    onChange={(e) => set(i, { transactionCodeIds: e.target.checked ? [...x.transactionCodeIds, c.id] : x.transactionCodeIds.filter((id) => id !== c.id) })}
+                  />
+                  <span className="font-mono text-xs">{c.code}</span> <span className="text-xs text-muted">{textOf(c.name as { id: string }, lang)}</span>
+                </label>
+              ))}
+            </div>
+          )}
+        </div>
+      ))}
+      {canEdit && rows.length < 10 && (
+        <Button variant="ghost" className="self-start" onClick={() => setDraft([...rows, { targetFolioId: firstTarget, scope: 'ROOM', transactionCodeIds: [] }])}>
+          <Plus size={14} /> {t('stay.addRoute')}
+        </Button>
+      )}
       <ErrorBox error={error} />
     </Dialog>
   );

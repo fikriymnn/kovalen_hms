@@ -42,7 +42,8 @@ import {
   staySchema,
   walkInSchema,
 } from './front-desk.schema.js';
-import { folioBalance, postFolioLine } from './ledger.js';
+import { folioBalance, postFolioLine, routeFor } from './ledger.js';
+import { addRoute, ensureMasterFolio, putRoutesSchema, routeViewSchema, RoutingService } from './routing.js';
 
 type Tx = Prisma.TransactionClient;
 const READY = new Set(['VACANT_CLEAN', 'INSPECTED']);
@@ -137,6 +138,8 @@ export class StayService {
       include: { guest: true, rooms: { orderBy: { lineNo: 'asc' }, include: { room: true } } },
     });
     if (!r) throw new AppError(404, 'NOT_FOUND');
+    const company = r.companyId ? await this.db.company.findUnique({ where: { id: r.companyId }, select: { name: true } }) : null;
+    const group = r.groupId ? await this.db.reservationGroup.findUnique({ where: { id: r.groupId }, select: { id: true, name: true, companyId: true, billing: true } }) : null;
     if (!['TENTATIVE', 'CONFIRMED', 'GUARANTEED', 'CHECKED_IN'].includes(r.status)) {
       throw new AppError(409, 'RESERVATION_STATUS_INVALID', undefined, { status: r.status }, { status: r.status });
     }
@@ -176,6 +179,14 @@ export class StayService {
         await setRoomStatus(tx, l.roomId!, 'OCCUPIED_CLEAN', actor.userId);
         const f = await createFolio(tx, actor, { reservationId, reservationRoomId: l.id, guestId: r.guestId, name: l.guestName ?? r.guest.fullName });
         folios.push(f.id);
+        // routing otomatis: billing reservasi ke folio perusahaan, atau billing grup ke master folio
+        if (r.billing !== 'GUEST_PAYS' && company) {
+          const cf = await createFolio(tx, actor, { reservationId, reservationRoomId: l.id, guestId: r.guestId, name: company.name, companyId: r.companyId });
+          await addRoute(tx, actor, l.id, cf.id, r.billing === 'ROOM_TO_COMPANY' ? 'ROOM' : 'ALL');
+        } else if (group && group.billing !== 'GUEST_PAYS') {
+          const masterId = await ensureMasterFolio(tx, actor, group);
+          await addRoute(tx, actor, l.id, masterId, group.billing === 'ROOM_TO_MASTER' ? 'ROOM' : 'ALL');
+        }
       }
       for (const d of toApply) {
         await postFolioLine(tx, {
@@ -218,6 +229,7 @@ export class StayService {
         ...(body.guestId ? { guestId: body.guestId } : { guest: body.guest! }),
         status: 'CONFIRMED',
         source: 'WALK_IN',
+        billing: 'GUEST_PAYS',
         notes: body.notes ?? null,
         specialRequests: body.specialRequests ?? null,
         rooms: body.rooms,
@@ -340,7 +352,12 @@ export class StayService {
               : {}),
           },
         ],
-        { businessDate: bd, weekendNights, canOverride: true },
+        {
+          businessDate: bd,
+          weekendNights,
+          canOverride: true,
+          companyId: (await this.db.reservation.findUniqueOrThrow({ where: { id: line.reservationId }, select: { companyId: true } })).companyId,
+        },
       );
       const overbookingLimit = await getSetting(this.db, propertyId, SETTINGS.overbookingLimit);
       const roomType = await this.db.roomType.findUniqueOrThrow({ where: { id: line.roomTypeId }, select: { code: true } });
@@ -348,7 +365,13 @@ export class StayService {
         await this.db.$transaction(async (tx) => {
           await bumpReservation(tx, actor, line.reservationId, body.version);
           await lockRoomTypes(tx, propertyId, [line.roomTypeId]);
-          await assertAvailability(tx, propertyId, [{ lineNo: line.lineNo, roomTypeId: line.roomTypeId, roomTypeCode: roomType.code, arrivalDate: current, departureDate: next }], overbookingLimit);
+          const { groupId } = await tx.reservation.findUniqueOrThrow({ where: { id: line.reservationId }, select: { groupId: true } });
+          await assertAvailability(
+            tx,
+            propertyId,
+            [{ lineNo: line.lineNo, roomTypeId: line.roomTypeId, roomTypeCode: roomType.code, arrivalDate: current, departureDate: next, groupId }],
+            { overbookingLimit, businessDate: bd },
+          );
           await tx.reservationRoom.update({ where: { id: lineId }, data: { departureDate: toDbDate(next) } });
           await tx.reservationNight.createMany({ data: priced[0]!.nights.map((n) => ({ reservationRoomId: lineId, date: toDbDate(n.date), amount: n.amount })) });
           await this.syncHeaderDates(tx, line.reservationId);
@@ -405,10 +428,11 @@ export class StayService {
         skipped++;
         continue;
       }
-      const code = await this.db.transactionCode.findUniqueOrThrow({ where: { id: line.ratePlan.transactionCodeId }, select: { id: true, code: true } });
+      const code = await this.db.transactionCode.findUniqueOrThrow({ where: { id: line.ratePlan.transactionCodeId }, select: { id: true, code: true, group: true } });
+      const target = await routeFor(this.db, line.id, folio.id, code);
       const r = await this.db.$transaction(async (tx) =>
         postFolioLine(tx, {
-          folioId: folio.id,
+          folioId: target?.id ?? folio.id,
           propertyId,
           businessDate: bd,
           kind: 'CHARGE',
@@ -469,6 +493,17 @@ export function stayRoutes(db: Db, tokens: TokenService, access: AccessService):
     const r = await service.changeDeparture(actorInfo(req), idParamSchema.parse(req.params).id, changeDepartureSchema.parse(req.body));
     emit(res, req, r);
     res.json(r.reservation);
+  });
+  const routing = new RoutingService(db);
+  router.get('/:id/routes', requirePermission('folio', 'read'), async (req, res) => {
+    res.json(await routing.list(propertyOf(req).propertyId, idParamSchema.parse(req.params).id));
+  });
+  router.put('/:id/routes', requirePermission('folio', 'update'), async (req, res) => {
+    const id = idParamSchema.parse(req.params).id;
+    const routes = await routing.put(actorInfo(req), id, putRoutesSchema.parse(req.body));
+    queueEvent(res, { type: 'stay.updated', propertyId: propertyOf(req).propertyId, feature: 'stay', payload: { lineId: id } });
+    queueEvent(res, { type: 'reservation.updated', propertyId: propertyOf(req).propertyId, feature: 'reservation', payload: {} });
+    res.json(routes);
   });
   return router;
 }
@@ -554,6 +589,25 @@ export const stayPaths: ZodOpenApiPathsObject = {
       requestParams: withId,
       requestBody: { content: jsonContent(changeDepartureSchema) },
       responses: { '200': view, ...protectedErrors, '409': errorResponse('NO_AVAILABILITY, ROOM_ALREADY_BOOKED, NIGHT_ALREADY_POSTED') },
+    },
+  },
+  '/api/v1/stays/{id}/routes': {
+    get: {
+      tags,
+      summary: 'Routing instruction kamar',
+      description: '`id` = baris kamar reservasi. Route aktif berurutan sesuai prioritas. Butuh izin `folio:read`.',
+      requestParams: withId,
+      responses: { '200': { description: 'Routing', content: jsonContent(z.array(routeViewSchema)) }, ...protectedErrors },
+    },
+    put: {
+      tags,
+      summary: 'Ganti routing instruction kamar',
+      description:
+        'Tagihan kamar ini yang cocok (ROOM / semua / kode tertentu) otomatis diposting ke folio tujuan: master folio, folio perusahaan atau folio kamar lain. ' +
+        'Berlaku untuk tagihan manual, room charge dan night audit. Butuh izin `folio:update` dan `version` reservasi.',
+      requestParams: withId,
+      requestBody: { content: jsonContent(putRoutesSchema) },
+      responses: { '200': { description: 'Routing', content: jsonContent(z.array(routeViewSchema)) }, ...protectedErrors, '409': errorResponse('FOLIO_CLOSED, VERSION_CONFLICT') },
     },
   },
   '/api/v1/stays/room-charges': {

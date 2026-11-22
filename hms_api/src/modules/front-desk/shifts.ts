@@ -27,10 +27,12 @@ const canSeeAll = (req: Request) => propertyOf(req).permissions.has(permissionKe
 export class ShiftService {
   constructor(private readonly db: Db) {}
 
-  /** Uang diterima per transaction code dalam shift (pembayaran folio + deposit reservasi). */
+  /** Uang diterima per transaction code dalam shift (pembayaran folio + deposit reservasi + pelunasan city ledger tunai). */
   async summary(shiftId: string) {
     const lines = await this.db.folioLine.groupBy({ by: ['transactionCodeId'], where: { shiftId, kind: 'PAYMENT' }, _sum: { amount: true }, _count: { _all: true } });
     const deposits = await this.db.reservationDeposit.groupBy({ by: ['transactionCodeId'], where: { shiftId }, _sum: { amount: true }, _count: { _all: true } });
+    // pembayaran AR yang di-void tidak lagi dihitung sebagai uang diterima
+    const arPayments = await this.db.arPayment.groupBy({ by: ['transactionCodeId'], where: { shiftId, voidedAt: null }, _sum: { amount: true }, _count: { _all: true } });
     const byCode = new Map<string, { count: number; amount: Decimal }>();
     for (const l of lines) {
       if (!l.transactionCodeId) continue;
@@ -38,7 +40,7 @@ export class ShiftService {
       // pembayaran tersimpan negatif (mengurangi saldo folio) → uang diterima = kebalikannya; refund/void ikut mengurangi
       byCode.set(l.transactionCodeId, { count: cur.count + l._count._all, amount: cur.amount.minus(new Decimal(l._sum.amount ?? 0)) });
     }
-    for (const d of deposits) {
+    for (const d of [...deposits, ...arPayments]) {
       const cur = byCode.get(d.transactionCodeId) ?? { count: 0, amount: ZERO };
       byCode.set(d.transactionCodeId, { count: cur.count + d._count._all, amount: cur.amount.plus(new Decimal(d._sum.amount ?? 0)) });
     }

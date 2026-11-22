@@ -14,7 +14,8 @@ import { errorResponse, propertyHeaderParams, protectedErrors } from '../../core
 import { jsonContent } from '../../core/openapi/schemas.js';
 import { SETTINGS } from '../../core/settings/catalog.js';
 import { getSetting } from '../../core/settings/settings.service.js';
-import { bookedByNight, roomCapacity, stayNights } from './pricing.js';
+import { bookedByNight, groupHolds, heldByNight, roomCapacity, stayNights } from './pricing.js';
+import { getBusinessDate } from '../../core/business-date/business-date.service.js';
 import {
   assignRoomSchema,
   availabilityQuerySchema,
@@ -33,6 +34,8 @@ import {
 } from './reservations.schema.js';
 import { ReservationService } from './reservations.service.js';
 import { checkInRoute } from '../front-desk/stays.js';
+import { FolioService } from '../front-desk/folios.js';
+import { folioViewSchema } from '../front-desk/front-desk.schema.js';
 
 const MAX_AVAILABILITY_NIGHTS = 62;
 
@@ -56,6 +59,8 @@ export async function availability(db: Db, propertyId: string, from: string, to:
   });
   const capacity = await roomCapacity(db, propertyId);
   const booked = await bookedByNight(db, propertyId, from, to);
+  const bd = (await getBusinessDate(db, propertyId)).businessDate;
+  const held = heldByNight(await groupHolds(db, propertyId, from, to, bd));
   const overbookingLimit = await getSetting(db, propertyId, SETTINGS.overbookingLimit);
   return {
     from,
@@ -70,7 +75,8 @@ export async function availability(db: Db, propertyId: string, from: string, to:
         capacity: cap,
         nights: nights.map((date) => {
           const b = booked.get(`${t.id}|${date}`) ?? 0;
-          return { date, booked: b, available: cap - b };
+          const h = held.get(`${t.id}|${date}`) ?? 0;
+          return { date, booked: b, held: h, available: cap - b - h };
         }),
       };
     }),
@@ -99,7 +105,8 @@ export function reservationRoutes(db: Db, tokens: TokenService, access: AccessSe
     res.json(await service.list(propertyOf(req), reservationListQuerySchema.parse(req.query)));
   });
   router.post('/quote', requirePermission('reservation', 'read'), async (req, res) => {
-    res.json(await service.quote(propertyOf(req), quoteSchema.parse(req.body).rooms, can(req, 'approve')));
+    const body = quoteSchema.parse(req.body);
+    res.json(await service.quote(propertyOf(req), body.rooms, can(req, 'approve'), body.groupId, body.companyId));
   });
   router.get('/:id', requirePermission('reservation', 'read'), async (req, res) => {
     res.json(await service.view(propertyOf(req).propertyId, idParamSchema.parse(req.params).id));
@@ -145,6 +152,14 @@ export function reservationRoutes(db: Db, tokens: TokenService, access: AccessSe
     emit(res, req, 'reservation.updated', row);
     res.status(201).json(row);
   });
+  router.post('/:id/penalty-folio', requirePermission('folio', 'create'), async (req, res) => {
+    const id = idParamSchema.parse(req.params).id;
+    const folioId = await service.penaltyFolio(actorInfo(req), id);
+    const folio = await new FolioService(db).view(propertyOf(req).propertyId, folioId);
+    queueEvent(res, { type: 'folio.updated', propertyId: propertyOf(req).propertyId, feature: 'folio', payload: { id: folioId, reservationId: id } });
+    queueEvent(res, { type: 'reservation.updated', propertyId: propertyOf(req).propertyId, feature: 'reservation', payload: { id } });
+    res.status(201).json(folio);
+  });
   return router;
 }
 
@@ -162,7 +177,9 @@ export const reservationPaths: ZodOpenApiPathsObject = {
     get: {
       tags,
       summary: 'Ketersediaan kamar per tipe per malam',
-      description: '`available` = kamar aktif − kamar terpesan (TENTATIVE, CONFIRMED, GUARANTEED, CHECKED_IN). Maksimal 62 malam. Butuh izin `reservation:read`.',
+      description:
+        '`available` = kamar aktif − kamar terpesan (TENTATIVE, CONFIRMED, GUARANTEED, CHECKED_IN) − `held` (sisa block grup yang belum di-pick-up, sampai cut-off). ' +
+        'Maksimal 62 malam. Butuh izin `reservation:read`.',
       requestParams: { ...header, query: availabilityQuerySchema },
       responses: { '200': { description: 'Ketersediaan', content: jsonContent(availabilitySchema) }, ...protectedErrors },
     },
@@ -267,6 +284,22 @@ export const reservationPaths: ZodOpenApiPathsObject = {
       requestParams: withId,
       requestBody: { content: jsonContent(depositSchema) },
       responses: { '201': view, ...protectedErrors, '409': errorResponse('RESERVATION_STATUS_INVALID, SHIFT_REQUIRED, PERIOD_NOT_OPEN, VERSION_CONFLICT') },
+    },
+  },
+  '/api/v1/reservations/{id}/penalty-folio': {
+    post: {
+      tags,
+      summary: 'Tagih denda batal / no-show',
+      description:
+        'Membuat folio non-tamu berisi denda yang tercatat di reservasi (kode dari setting `frontOffice.cancellationChargeCode`, default RMNS) ' +
+        'dan memakai semua deposit yang belum dipakai. Sisa tagihan dilunasi / di-CL lewat endpoint folio; kelebihan deposit di-refund. ' +
+        'Satu folio denda per reservasi. Butuh izin `folio:create`.',
+      requestParams: withId,
+      responses: {
+        '201': { description: 'Folio denda', content: jsonContent(folioViewSchema) },
+        ...protectedErrors,
+        '409': errorResponse('RESERVATION_STATUS_INVALID, PENALTY_NONE, PENALTY_FOLIO_EXISTS, TRANSACTION_CODE_INVALID, PERIOD_NOT_OPEN'),
+      },
     },
   },
 };

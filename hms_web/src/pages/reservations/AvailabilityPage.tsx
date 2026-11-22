@@ -100,11 +100,12 @@ export function AvailabilityPage() {
                         type="button"
                         disabled={!canCreate || (bd ? n.date < bd : true)}
                         onClick={() => open(n.date, rt.roomTypeId)}
-                        title={`${n.booked}/${rt.capacity}`}
-                        className={clsx('anim-tile num flex h-9 w-full items-center justify-center rounded-sm text-sm transition-[filter] enabled:cursor-pointer enabled:hover:brightness-95', cellTone(n.available, rt.capacity))}
+                        title={`${n.booked}/${rt.capacity}${n.held ? ` · ${t('avail.held', { n: n.held })}` : ''}`}
+                        className={clsx('anim-tile num relative flex h-9 w-full items-center justify-center rounded-sm text-sm transition-[filter] enabled:cursor-pointer enabled:hover:brightness-95', cellTone(n.available, rt.capacity))}
                         style={{ animationDelay: `${Math.min(ri * 3 + i, 40) * 8}ms` }}
                       >
                         {n.available}
+                        {n.held > 0 && <span className="absolute top-0.5 right-1 text-[9px] font-normal opacity-70">+{n.held}</span>}
                       </button>
                     </td>
                   ))}

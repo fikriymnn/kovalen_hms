@@ -68,6 +68,7 @@ export interface ReservationFilter {
   arrivalTo?: string;
   stayDate?: string;
   q?: string;
+  groupId?: string;
   offset?: number;
 }
 

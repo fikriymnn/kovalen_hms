@@ -126,6 +126,7 @@ function Shell({ property, children }: { property: AccessibleProperty; children:
           {can(property, 'room:read') && <NavItem to="/h/$code/rack" code={property.code}>{t('nav.roomRack')}</NavItem>}
           {can(property, 'reservation:read') && <NavItem to="/h/$code/reservations" code={property.code}>{t('nav.reservations')}</NavItem>}
           {can(property, 'reservation:read') && <NavItem to="/h/$code/availability" code={property.code}>{t('nav.availability')}</NavItem>}
+          {can(property, 'group:read') && <NavItem to="/h/$code/groups" code={property.code}>{t('nav.groups')}</NavItem>}
           {can(property, 'cashier_shift:read') && <NavItem to="/h/$code/cashier" code={property.code}>{t('nav.cashier')}</NavItem>}
 
           <NavSection label={t('nav.operations')} />
@@ -134,6 +135,8 @@ function Shell({ property, children }: { property: AccessibleProperty; children:
 
           <NavSection label={t('nav.backOffice')} />
           <NavItem code={property.code} disabled badge={soon}>{t('nav.accounting')}</NavItem>
+          {can(property, 'city_ledger:read') && <NavItem to="/h/$code/city-ledger" code={property.code}>{t('nav.cityLedger')}</NavItem>}
+          {can(property, 'company:read') && <NavItem to="/h/$code/companies" code={property.code}>{t('nav.companies')}</NavItem>}
           {can(property, 'rate_plan:read') && <NavItem to="/h/$code/rate-plans" code={property.code}>{t('nav.ratePlans')}</NavItem>}
           {can(property, 'room:read') && <NavItem to="/h/$code/rooms" code={property.code}>{t('nav.rooms')}</NavItem>}
           {can(property, 'setting:read') && <NavItem to="/h/$code/appearance" code={property.code}>{t('nav.appearance')}</NavItem>}

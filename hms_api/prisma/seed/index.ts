@@ -1,7 +1,8 @@
 /**
  * Seed hotel demo Kovalen HMS.
  *  - Organisasi KDG dengan 2 properti: HDK01 (40 kamar) dan HDK02 (10 kamar)
- *  - Departemen USALI, COA, pajak, kode transaksi + aturan posting, rate plan (BAR/BB/NRF) per properti
+ *  - Departemen USALI, COA, pajak, kode transaksi + aturan posting, rate plan (BAR/BB/NRF, CORP kontrak) per properti
+ *  - Perusahaan demo (TLKM, BJBTOUR, PEMKOT) + akun city ledger per hotel; TLKM punya kontrak CORP
  *  - 15 role default + user `owner` (wajib ganti password saat login pertama)
  *
  * Aman dijalankan ulang: jika organisasi KDG sudah ada, seed dilewati.
@@ -22,6 +23,8 @@ import {
   HEADER_ACCOUNTS,
   parentCodeOf,
   BASE_PRICES,
+  COMPANIES,
+  CONTRACTS,
   RATE_PLANS,
   ROLES,
   ROOM_TYPES_HDK01,
@@ -203,6 +206,7 @@ async function seedProperty(
         name: trx.name,
         group: trx.group,
         isCash: trx.isCash ?? false,
+        arTransfer: trx.arTransfer ?? false,
         departmentId,
         sortOrder: index,
         taxes: { create: trx.taxes.map((code) => ({ taxTypeId: taxTypeIds.get(code)! })) },
@@ -232,6 +236,7 @@ async function seedProperty(
         freeCancelDays: plan.freeCancelDays,
         cancelPenalty: plan.cancelPenalty,
         deposit: plan.deposit,
+        restricted: 'restricted' in plan ? plan.restricted : false,
         sortOrder: index,
         prices: {
           create: input.roomTypes.map((rt) => ({
@@ -283,6 +288,23 @@ async function main(): Promise<void> {
           roomTypes: ROOM_TYPES_HDK02,
           rooms: ROOMS_HDK02,
         });
+
+        // Perusahaan demo (berlaku untuk organisasi) + akun city ledger di tiap hotel
+        for (const c of COMPANIES) {
+          const companyId = newId();
+          await tx.company.create({
+            data: { id: companyId, organizationId, code: c.code, name: c.name, type: c.type, city: c.city, contactName: c.contactName, phone: c.phone, email: c.email },
+          });
+          for (const propertyId of [hdk01, hdk02]) {
+            await tx.arAccount.create({
+              data: { id: newId(), propertyId, companyId, code: c.code, creditLimit: c.creditLimit, termDays: c.termDays, billingEmail: c.email },
+            });
+            for (const k of CONTRACTS.filter((x) => x.company === c.code)) {
+              const plan = await tx.ratePlan.findFirstOrThrow({ where: { propertyId, code: k.ratePlan }, select: { id: true } });
+              await tx.companyRatePlan.create({ data: { companyId, ratePlanId: plan.id } });
+            }
+          }
+        }
 
         // Role default + izin
         const roleIds = new Map<string, string>();

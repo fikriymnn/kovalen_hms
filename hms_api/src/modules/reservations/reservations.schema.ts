@@ -11,6 +11,7 @@ export const RESERVATION_STATUSES = ['TENTATIVE', 'CONFIRMED', 'GUARANTEED', 'CH
 export const RESERVATION_SOURCES = ['WALK_IN', 'PHONE', 'EMAIL', 'WEBSITE', 'OTA', 'CORPORATE', 'TRAVEL_AGENT', 'OTHER'] as const;
 export const ID_TYPES = ['KTP', 'PASSPORT', 'SIM', 'KITAS', 'OTHER'] as const;
 export const POLICY_AMOUNTS = ['NONE', 'FIRST_NIGHT', 'PERCENT', 'FULL'] as const;
+export const RESERVATION_BILLINGS = ['GUEST_PAYS', 'ROOM_TO_COMPANY', 'ALL_TO_COMPANY'] as const;
 /** Status reservasi yang masih memakai kamar (dihitung di ketersediaan) */
 export const ACTIVE_STATUSES = ['TENTATIVE', 'CONFIRMED', 'GUARANTEED', 'CHECKED_IN'] as const;
 /** Status yang masih bisa diubah, dibatalkan atau diberi deposit */
@@ -120,6 +121,7 @@ const ratePlanShape = {
   deposit: z.enum(POLICY_AMOUNTS).default('NONE').meta({ description: 'Deposit yang diminta untuk menjamin reservasi' }),
   depositPercent: percent.nullable().default(null),
   sortOrder: z.number().int().min(0).max(999).default(0),
+  restricted: z.boolean().default(false).meta({ description: 'Rate kontrak: hanya untuk perusahaan yang punya kontrak (lihat /companies/{id}/rate-plans)' }),
 };
 
 const policyRefine = (v: { cancelPenalty?: string; cancelPercent?: string | null; deposit?: string; depositPercent?: string | null }) =>
@@ -141,6 +143,7 @@ export const updateRatePlanSchema = updateOf(
     deposit: z.enum(POLICY_AMOUNTS),
     depositPercent: percent.nullable(),
     sortOrder: z.number().int().min(0).max(999),
+    restricted: z.boolean(),
   },
   'UpdateRatePlanRequest',
 );
@@ -199,6 +202,7 @@ export const ratePlanViewSchema = z
     deposit: z.enum(POLICY_AMOUNTS),
     depositPercent: z.string().nullable(),
     sortOrder: z.number().int(),
+    restricted: z.boolean(),
     isActive: z.boolean(),
     version: z.number().int(),
     createdAt: z.iso.datetime(),
@@ -226,7 +230,7 @@ export const availabilitySchema = z
         code: z.string(),
         name: i18n,
         capacity: z.number().int(),
-        nights: z.array(z.object({ date: ymd, booked: z.number().int(), available: z.number().int() })),
+        nights: z.array(z.object({ date: ymd, booked: z.number().int(), held: z.number().int().meta({ description: 'Sisa block grup yang belum di-pick-up' }), available: z.number().int() })),
       }),
     ),
   })
@@ -267,6 +271,16 @@ export const createReservationSchema = z
     guest: createGuestSchema.optional().meta({ description: 'Buat profil tamu baru sekaligus (bila guestId kosong)' }),
     status: z.enum(['TENTATIVE', 'CONFIRMED']).default('CONFIRMED'),
     ...headerShape,
+    companyId: z.uuid().nullable().optional().meta({ description: 'Perusahaan / travel agent pemesan' }),
+    billing: z
+      .enum(RESERVATION_BILLINGS)
+      .default('GUEST_PAYS')
+      .meta({ description: 'ROOM/ALL_TO_COMPANY: saat check-in dibuat folio perusahaan dan tagihan di-route otomatis (wajib companyId)' }),
+    groupId: z
+      .uuid()
+      .nullable()
+      .optional()
+      .meta({ description: 'Masuk ke grup: kamar diambil dari block grup dan harga per malam memakai harga block (bila diisi)' }),
     rooms: z.array(reservationLineSchema).min(1).max(MAX_ROOMS_PER_RESERVATION),
   })
   .refine((v) => Boolean(v.guestId) !== Boolean(v.guest), { message: 'Isi salah satu: guestId atau guest', path: ['guestId'] })
@@ -281,6 +295,8 @@ export const updateReservationSchema = z
     channelRef: headerShape.channelRef,
     notes: headerShape.notes,
     specialRequests: headerShape.specialRequests,
+    companyId: z.uuid().nullable().optional(),
+    billing: z.enum(RESERVATION_BILLINGS).optional(),
     rooms: z
       .array(reservationLineSchema)
       .min(1)
@@ -292,7 +308,13 @@ export const updateReservationSchema = z
   .meta({ id: 'UpdateReservationRequest' });
 export type UpdateReservationBody = z.infer<typeof updateReservationSchema>;
 
-export const quoteSchema = z.object({ rooms: z.array(reservationLineSchema).min(1).max(MAX_ROOMS_PER_RESERVATION) }).meta({ id: 'ReservationQuoteRequest' });
+export const quoteSchema = z
+  .object({
+    rooms: z.array(reservationLineSchema).min(1).max(MAX_ROOMS_PER_RESERVATION),
+    groupId: z.uuid().optional().meta({ description: 'Hitung dengan harga block grup' }),
+    companyId: z.uuid().optional().meta({ description: 'Perusahaan (untuk rate kontrak)' }),
+  })
+  .meta({ id: 'ReservationQuoteRequest' });
 
 export const versionBodySchema = z.object({ version: versionSchema }).meta({ id: 'VersionRequest' });
 
@@ -328,11 +350,15 @@ export const reservationListQuerySchema = z.object({
   arrivalTo: ymd.optional(),
   stayDate: ymd.optional().meta({ description: 'Reservasi yang menginap pada malam ini' }),
   q: z.string().trim().min(1).max(100).optional().meta({ description: 'Nomor reservasi, nama tamu, telepon atau nomor OTA' }),
+  groupId: z.uuid().optional(),
+  companyId: z.uuid().optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
   offset: z.coerce.number().int().min(0).default(0),
 });
 
 const nightView = z.object({ date: ymd, amount: z.string() });
+const companyRef = z.object({ id: z.uuid(), code: z.string(), name: z.string() }).nullable();
+const groupRef = z.object({ id: z.uuid(), number: z.string(), name: z.string() }).nullable();
 const taxLine = z.object({ code: z.string(), amount: z.string() });
 const lineTotals = z.object({ roomCharge: z.string(), taxes: z.array(taxLine), total: z.string() });
 
@@ -373,6 +399,10 @@ export const reservationViewSchema = z
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
     guest: z.object({ id: z.uuid(), fullName: z.string(), phone: z.string().nullable(), email: z.string().nullable(), isVip: z.boolean() }),
+    company: companyRef,
+    group: groupRef,
+    billing: z.enum(RESERVATION_BILLINGS),
+    penaltyFolio: z.object({ id: z.uuid(), number: z.string(), status: z.enum(['OPEN', 'CLOSED']), balance: z.string() }).nullable().meta({ description: 'Folio tagihan denda batal / no-show' }),
     rooms: z.array(
       z.object({
         id: z.uuid(),
@@ -409,6 +439,8 @@ export const reservationSummarySchema = z
     departureDate: ymd,
     nights: z.number().int(),
     guest: z.object({ id: z.uuid(), fullName: z.string(), phone: z.string().nullable(), isVip: z.boolean() }),
+    company: companyRef,
+    group: groupRef,
     roomCount: z.number().int(),
     roomTypes: z.array(z.string()),
     roomNumbers: z.array(z.string()),

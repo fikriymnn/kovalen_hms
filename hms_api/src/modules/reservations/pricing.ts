@@ -3,7 +3,8 @@
  *  - Harga per malam: harga khusus tanggal (rate_days) atau harga dasar hari kerja/akhir pekan,
  *    ditambah extra adult (di atas base occupancy) dan extra child.
  *  - Pajak & service dihitung per malam lewat tax engine, memakai transaction code rate plan.
- *  - Ketersediaan: kamar aktif per tipe dikurangi baris reservasi aktif yang menginap malam itu.
+ *  - Ketersediaan: kamar aktif per tipe dikurangi baris reservasi aktif yang menginap malam itu
+ *    dan sisa block grup yang belum di-pick-up (sampai cut-off grup).
  */
 import type { Db } from '../../core/db/prisma.js';
 import type { Prisma } from '../../generated/prisma/client.js';
@@ -65,6 +66,13 @@ export class TaxCalculator {
       this.codes.set(id, c);
     }
     return c;
+  }
+
+  /** Harga dasar dari total yang sudah termasuk pajak (untuk kode yang harganya sebelum pajak). */
+  async baseFromTotal(transactionCodeId: string, total: Decimal, date: string): Promise<Decimal> {
+    const code = await this.code(transactionCodeId);
+    const specs = await resolveTaxSpecs(this.db, code.taxTypes, date);
+    return computeCharge({ amount: total, priceIncludesTax: true, taxes: specs }).base;
   }
 
   async totals(transactionCodeId: string, nights: { date: string; amount: Decimal }[]): Promise<StayTotals> {
@@ -159,6 +167,19 @@ export interface PriceOptions {
   weekendNights: number[];
   /** user boleh mengisi harga manual (reservation:approve) */
   canOverride: boolean;
+  /** Harga grup per malam (key `${roomTypeId}|${date}`), dari block grup; dipakai bila baris tanpa harga manual */
+  groupRates?: Map<string, Decimal>;
+  /** Perusahaan pemesan: rate plan restricted hanya boleh bila perusahaan punya kontrak aktif */
+  companyId?: string | null;
+}
+
+/** Rate plan restricted boleh dipakai bila perusahaan punya kontrak yang mencakup semua malam [arrival, departure). */
+export async function hasContract(db: DbLike, companyId: string | null | undefined, ratePlanId: string, arrival: string, departure: string): Promise<boolean> {
+  if (!companyId) return false;
+  const c = await db.companyRatePlan.findUnique({ where: { companyId_ratePlanId: { companyId, ratePlanId } } });
+  if (!c) return false;
+  const last = addDays(departure, -1);
+  return (!c.validFrom || fromDbDate(c.validFrom) <= arrival) && (!c.validTo || fromDbDate(c.validTo) >= last);
 }
 
 const lineError = (status: number, code: string, line: number, extra: Record<string, unknown> = {}, params?: Record<string, string | number>) =>
@@ -195,9 +216,13 @@ export async function priceLines(db: DbLike, propertyId: string, lines: Reservat
         cancelPercent: true,
         deposit: true,
         depositPercent: true,
+        restricted: true,
       },
     });
     if (!ratePlan) throw lineError(400, 'INVALID_REFERENCE', lineNo, { field: 'ratePlanId' });
+    if (ratePlan.restricted && !(await hasContract(db, opts.companyId, ratePlan.id, input.arrivalDate, input.departureDate))) {
+      throw lineError(409, 'RATE_PLAN_RESTRICTED', lineNo, {}, { ratePlan: ratePlan.code });
+    }
     const price = await db.ratePlanPrice.findUnique({
       where: { ratePlanId_roomTypeId: { ratePlanId: ratePlan.id, roomTypeId: roomType.id } },
     });
@@ -225,6 +250,8 @@ export async function priceLines(db: DbLike, propertyId: string, lines: Reservat
       const given = new Map(input.nights!.map((n) => [n.date, n.amount]));
       if (given.size !== dates.length || dates.some((d) => !given.has(d))) throw lineError(400, 'RATE_OVERRIDE_NIGHTS', lineNo);
       nights = dates.map((date) => ({ date, amount: new Decimal(given.get(date)!) }));
+    } else if (opts.groupRates && dates.every((d) => opts.groupRates!.has(`${roomType.id}|${d}`))) {
+      nights = dates.map((date) => ({ date, amount: opts.groupRates!.get(`${roomType.id}|${date}`)! }));
     } else {
       const extras = new Decimal(price.extraAdultAmount)
         .times(Math.max(0, adults - roomType.baseOccupancy))
@@ -291,30 +318,102 @@ export async function bookedByNight(
   return new Map(rows.map((r) => [`${r.room_type_id}|${fromDbDate(r.date)}`, r.booked]));
 }
 
+export interface GroupHold {
+  groupId: string;
+  roomTypeId: string;
+  date: string;
+  block: number;
+  pickup: number;
+}
+
 /**
- * Pastikan baris baru muat di ketersediaan (kapasitas + batas overbooking).
+ * Block grup yang masih menahan kamar pada [from, to): grup belum batal dan business date belum melewati cut-off.
+ * `pickup` = kamar reservasi grup yang aktif pada malam itu (tanpa reservasi `excludeReservationId`).
+ */
+export async function groupHolds(
+  db: DbLike,
+  propertyId: string,
+  from: string,
+  to: string,
+  businessDate: string,
+  options: { roomTypeIds?: string[]; excludeReservationId?: string; excludeGroupId?: string } = {},
+): Promise<GroupHold[]> {
+  const statuses = [...ACTIVE_STATUSES];
+  const rows = await db.$queryRaw<{ group_id: string; room_type_id: string; date: Date; rooms: number; pickup: number }[]>`
+    SELECT b.group_id, b.room_type_id, b.date, b.rooms,
+           (SELECT count(*)::int
+              FROM reservation_rooms rr
+              JOIN reservations r ON r.id = rr.reservation_id
+             WHERE r.group_id = b.group_id
+               AND rr.room_type_id = b.room_type_id
+               AND rr.arrival_date <= b.date AND rr.departure_date > b.date
+               AND rr.status::text = ANY(${statuses})
+               AND (${options.excludeReservationId ?? null}::uuid IS NULL OR rr.reservation_id <> ${options.excludeReservationId ?? null}::uuid)) AS pickup
+      FROM group_blocks b
+      JOIN reservation_groups g ON g.id = b.group_id
+     WHERE g.property_id = ${propertyId}::uuid
+       AND g.status <> 'CANCELLED'
+       AND g.cut_off_date >= ${businessDate}::date
+       AND b.rooms > 0
+       AND b.date >= ${from}::date AND b.date < ${to}::date
+       AND (${options.roomTypeIds ?? null}::uuid[] IS NULL OR b.room_type_id = ANY(${options.roomTypeIds ?? null}::uuid[]))
+       AND (${options.excludeGroupId ?? null}::uuid IS NULL OR b.group_id <> ${options.excludeGroupId ?? null}::uuid)`;
+  return rows.map((r) => ({ groupId: r.group_id, roomTypeId: r.room_type_id, date: fromDbDate(r.date), block: r.rooms, pickup: r.pickup }));
+}
+
+/** Total kamar yang masih ditahan block grup per tipe per malam. Key: `${roomTypeId}|${date}` */
+export function heldByNight(holds: GroupHold[]): Map<string, number> {
+  const held = new Map<string, number>();
+  for (const h of holds) {
+    const key = `${h.roomTypeId}|${h.date}`;
+    held.set(key, (held.get(key) ?? 0) + Math.max(h.block - h.pickup, 0));
+  }
+  return held;
+}
+
+export interface AvailabilityLine {
+  lineNo: number;
+  roomTypeId: string;
+  roomTypeCode: string;
+  arrivalDate: string;
+  departureDate: string;
+  /** Baris reservasi grup: mengambil dari block grup lebih dulu */
+  groupId?: string | null;
+}
+
+/**
+ * Pastikan baris baru muat di ketersediaan (kapasitas + batas overbooking), memperhitungkan block grup.
  * Panggil di dalam transaksi setelah lockRoomTypes.
  */
 export async function assertAvailability(
   tx: Tx,
   propertyId: string,
-  lines: { lineNo: number; roomTypeId: string; roomTypeCode: string; arrivalDate: string; departureDate: string }[],
-  overbookingLimit: number,
-  excludeReservationId?: string,
+  lines: AvailabilityLine[],
+  opts: { overbookingLimit: number; businessDate: string; excludeReservationId?: string },
 ): Promise<void> {
   if (!lines.length) return;
   const from = lines.reduce((m, l) => (l.arrivalDate < m ? l.arrivalDate : m), lines[0]!.arrivalDate);
   const to = lines.reduce((m, l) => (l.departureDate > m ? l.departureDate : m), lines[0]!.departureDate);
   const typeIds = [...new Set(lines.map((l) => l.roomTypeId))];
+  const exclude = opts.excludeReservationId ? { excludeReservationId: opts.excludeReservationId } : {};
   const capacity = await roomCapacity(tx, propertyId, typeIds);
-  const booked = await bookedByNight(tx, propertyId, from, to, { roomTypeIds: typeIds, ...(excludeReservationId ? { excludeReservationId } : {}) });
+  const booked = await bookedByNight(tx, propertyId, from, to, { roomTypeIds: typeIds, ...exclude });
+  const holds = await groupHolds(tx, propertyId, from, to, opts.businessDate, { roomTypeIds: typeIds, ...exclude });
+  const hold = new Map(holds.map((h) => [`${h.groupId}|${h.roomTypeId}|${h.date}`, h]));
+  const held = heldByNight(holds);
   for (const line of lines) {
     for (const date of stayNights(line.arrivalDate, line.departureDate)) {
       const key = `${line.roomTypeId}|${date}`;
-      const next = (booked.get(key) ?? 0) + 1;
-      booked.set(key, next);
-      const limit = (capacity.get(line.roomTypeId) ?? 0) + overbookingLimit;
-      if (next > limit) {
+      booked.set(key, (booked.get(key) ?? 0) + 1);
+      // kamar grup yang masih dalam block tidak menambah pemakaian: block yang ditahan berkurang satu
+      const h = line.groupId ? hold.get(`${line.groupId}|${key}`) : undefined;
+      if (h) {
+        if (h.pickup < h.block) held.set(key, (held.get(key) ?? 0) - 1);
+        h.pickup += 1;
+      }
+      const used = (booked.get(key) ?? 0) + (held.get(key) ?? 0);
+      const limit = (capacity.get(line.roomTypeId) ?? 0) + opts.overbookingLimit;
+      if (used > limit) {
         throw new AppError(409, 'NO_AVAILABILITY', undefined, { line: line.lineNo, roomTypeId: line.roomTypeId, date }, { roomType: line.roomTypeCode, date });
       }
     }

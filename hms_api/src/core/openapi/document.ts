@@ -13,13 +13,16 @@ import { reservationPaths } from '../../modules/reservations/reservations.routes
 import { folioPaths } from '../../modules/front-desk/folios.js';
 import { shiftPaths } from '../../modules/front-desk/shifts.js';
 import { stayPaths } from '../../modules/front-desk/stays.js';
+import { companyPaths } from '../../modules/companies/companies.js';
+import { cityLedgerPaths } from '../../modules/city-ledger/city-ledger.routes.js';
+import { groupPaths } from '../../modules/groups/groups.js';
 import { healthPaths } from '../../modules/health/health.openapi.js';
 import { rolesPaths } from '../../modules/roles/roles.openapi.js';
 import { usersPaths } from '../../modules/users/users.openapi.js';
 import { APP_VERSION } from '../../version.js';
 
 /** Daftar path per modul. Modul baru menambahkan path-nya di sini. */
-const modulePaths: ZodOpenApiPathsObject[] = [healthPaths, authPaths, rolesPaths, usersPaths, masterDataPaths, settingsPaths, accountingPaths, taxTypePaths, transactionCodePaths, guestPaths, ratePlanPaths, reservationPaths, stayPaths, folioPaths, shiftPaths, licensePaths, syncPaths];
+const modulePaths: ZodOpenApiPathsObject[] = [healthPaths, authPaths, rolesPaths, usersPaths, masterDataPaths, settingsPaths, accountingPaths, taxTypePaths, transactionCodePaths, guestPaths, ratePlanPaths, reservationPaths, stayPaths, folioPaths, shiftPaths, companyPaths, groupPaths, cityLedgerPaths, licensePaths, syncPaths];
 
 export function buildOpenApiDocument() {
   return createDocument({
@@ -45,6 +48,9 @@ export function buildOpenApiDocument() {
       { name: 'Accounting', description: 'Chart of accounts, periode fiskal, jurnal, trial balance' },
       { name: 'License', description: 'Status dan pemasangan lisensi' },
       { name: 'Tax & Posting', description: 'Tipe dan tarif pajak, transaction code, posting rule, simulasi posting' },
+      { name: 'Companies', description: 'Profil perusahaan dan travel agent (berlaku untuk organisasi)' },
+      { name: 'Groups', description: 'Grup: block kamar, pick-up, rooming list, master folio' },
+      { name: 'City Ledger', description: 'Piutang usaha: akun, invoice, pembayaran, credit note, statement, aging' },
     ],
     components: {
       securitySchemes: {

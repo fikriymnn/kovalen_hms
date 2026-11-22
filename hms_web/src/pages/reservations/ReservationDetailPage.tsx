@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useParams } from '@tanstack/react-router';
+import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { clsx } from 'clsx';
 import { ArrowLeft, Ban, Check, LogIn, Pencil, Receipt, Wallet } from 'lucide-react';
 import { useState } from 'react';
@@ -67,6 +67,17 @@ function Detail({ property, r }: { property: AccessibleProperty; r: Reservation 
     onError: (e) => onError(e, r.id),
   });
 
+  const navigate = useNavigate();
+  const penalty = useMutation({
+    mutationFn: async () => unwrap(await api.POST('/api/v1/reservations/{id}/penalty-folio', { params: { header: ph(property.id), path: { id: r.id } } })),
+    onSuccess: (f) => {
+      toast({ title: t('rsv.detail.penaltyOk', { number: f.number }), kind: 'ok' });
+      void navigate({ to: '/h/$code/folios/$folioId', params: { code: property.code, folioId: f.id } });
+    },
+    onError: (e) => onError(e, r.id),
+  });
+  const hasPenalty = (r.status === 'CANCELLED' || r.status === 'NO_SHOW') && Number(r.cancelPenalty ?? 0) > 0;
+
   const due = Number(r.totals.depositDue);
 
   return (
@@ -120,6 +131,16 @@ function Detail({ property, r }: { property: AccessibleProperty; r: Reservation 
         <div role="status" className="rounded border border-line bg-raised px-3 py-2 text-fg-2">
           {t('rsv.detail.cancelled', { date: formatDate(r.cancelledAt.slice(0, 10), lang), penalty: `Rp ${money(r.cancelPenalty ?? '0')}` })}
           {r.cancelReason && <span className="ml-2 text-muted">· {r.cancelReason}</span>}
+          {hasPenalty && r.penaltyFolio && (
+            <Link to="/h/$code/folios/$folioId" params={{ code: property.code, folioId: r.penaltyFolio.id }} className="ml-3 font-medium text-accent">
+              {t('rsv.detail.penaltyFolio')} {r.penaltyFolio.number} · Rp {money(r.penaltyFolio.balance)}
+            </Link>
+          )}
+          {hasPenalty && !r.penaltyFolio && can(property, 'folio:create') && (
+            <Button className="ml-3" disabled={penalty.isPending} onClick={() => penalty.mutate()}>
+              <Receipt size={14} /> {t('rsv.detail.billPenalty')}
+            </Button>
+          )}
         </div>
       )}
 
@@ -135,6 +156,21 @@ function Detail({ property, r }: { property: AccessibleProperty; r: Reservation 
               </span>
               <span className="num text-xs text-muted">{[r.guest.phone, r.guest.email].filter(Boolean).join(' · ') || '—'}</span>
             </div>
+            {(r.company || r.group) && (
+              <div className="flex flex-col gap-0.5">
+                {r.company && (
+                  <>
+                    <span className="text-xs text-muted">{t('rsv.detail.company')}</span>
+                    <span className="font-medium">{r.company.name}</span>
+                  </>
+                )}
+                {r.group && (
+                  <Link to="/h/$code/groups/$id" params={{ code: property.code, id: r.group.id }} className="text-xs text-accent">
+                    {t('rsv.detail.group')} {r.group.number} · {r.group.name}
+                  </Link>
+                )}
+              </div>
+            )}
             <div className="flex flex-col gap-0.5">
               <span className="text-xs text-muted">{t('rsv.form.arrival')}</span>
               <span className="num font-semibold">{formatDate(r.arrivalDate, lang)}</span>

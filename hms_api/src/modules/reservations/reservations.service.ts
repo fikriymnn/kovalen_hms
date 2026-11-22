@@ -17,7 +17,7 @@ import { AppError } from '../../core/errors/app-error.js';
 import { Decimal, fmt, ZERO } from '../../core/money.js';
 import { nextDocumentNumber } from '../../core/numbering/numbering.service.js';
 import { postTransaction } from '../../core/posting/posting.service.js';
-import { shiftFor } from '../front-desk/ledger.js';
+import { postFolioLine, shiftFor } from '../front-desk/ledger.js';
 import { SETTINGS } from '../../core/settings/catalog.js';
 import { getSetting } from '../../core/settings/settings.service.js';
 import { fromDbDate, toDbDate } from '../../core/time/date.js';
@@ -97,9 +97,14 @@ export class ReservationService {
   }
 
   // ---------- Harga ----------
-  async quote(property: PropertyContext, lines: ReservationLineInput[], canOverride: boolean) {
+  async quote(property: PropertyContext, lines: ReservationLineInput[], canOverride: boolean, groupId?: string, companyId?: string) {
     const opts = await this.pricingContext(property.propertyId, canOverride);
-    const priced = await priceLines(this.db, property.propertyId, lines, opts);
+    const group = groupId ? await this.groupContext(property.propertyId, groupId) : undefined;
+    const priced = await priceLines(this.db, property.propertyId, lines, {
+      ...opts,
+      ...(group ? { groupRates: group.rates } : {}),
+      companyId: companyId ?? group?.group.companyId ?? null,
+    });
     const total = sumTotals(priced.map((p) => p.totals));
     const calc = new TaxCalculator(this.db);
     return {
@@ -179,60 +184,108 @@ export class ReservationService {
     return { arrivalDate: toDbDate(arrival), departureDate: toDbDate(departure) };
   }
 
-  private availabilityLines(priced: PricedLine[]) {
+  availabilityLines(priced: PricedLine[], groupId: string | null = null, lineNo?: (p: PricedLine) => number) {
     return priced.map((p) => ({
-      lineNo: p.lineNo,
+      lineNo: lineNo ? lineNo(p) : p.lineNo,
       roomTypeId: p.roomType.id,
       roomTypeCode: p.roomType.code,
       arrivalDate: p.input.arrivalDate,
       departureDate: p.input.departureDate,
+      groupId,
     }));
   }
 
+  private async assertCompany(db: Tx | Db, organizationId: string, companyId: string) {
+    const c = await db.company.findFirst({ where: { id: companyId, organizationId, isActive: true }, select: { id: true } });
+    if (!c) throw new AppError(400, 'INVALID_REFERENCE', undefined, { field: 'companyId' });
+  }
+
+  /** Grup tujuan reservasi + harga block per malam (key `${roomTypeId}|${date}`). */
+  async groupContext(propertyId: string, groupId: string) {
+    const group = await this.db.reservationGroup.findFirst({ where: { id: groupId, propertyId }, select: { id: true, number: true, status: true, companyId: true } });
+    if (!group) throw new AppError(400, 'INVALID_REFERENCE', undefined, { field: 'groupId' });
+    if (group.status === 'CANCELLED') throw new AppError(409, 'GROUP_CANCELLED', undefined, undefined, { group: group.number });
+    const blocks = await this.db.groupBlock.findMany({ where: { groupId, rate: { not: null } }, select: { roomTypeId: true, date: true, rate: true } });
+    const rates = new Map(blocks.map((b) => [`${b.roomTypeId}|${fromDbDate(b.date)}`, new Decimal(b.rate!)]));
+    return { group, rates };
+  }
+
   // ---------- Buat ----------
-  async create(actor: ActorInfo, body: CreateReservationBody, canOverride: boolean) {
+  /** Validasi + hitung harga di luar transaksi; hasilnya disimpan lewat insertPrepared(). */
+  async prepare(actor: ActorInfo, body: CreateReservationBody, canOverride: boolean, group?: Awaited<ReturnType<ReservationService['groupContext']>>) {
     const { propertyId, organizationId } = actor.property;
     if (body.guestId) await this.assertGuest(this.db, organizationId, body.guestId);
+    const groupCtx = group ?? (body.groupId ? await this.groupContext(propertyId, body.groupId) : undefined);
+    const companyId = body.companyId ?? groupCtx?.group.companyId ?? null;
+    if (body.companyId) await this.assertCompany(this.db, organizationId, body.companyId);
+    if (body.billing !== 'GUEST_PAYS' && !companyId) throw new AppError(400, 'BILLING_COMPANY_REQUIRED');
     const opts = await this.pricingContext(propertyId, canOverride);
-    const priced = await priceLines(this.db, propertyId, body.rooms, opts);
+    const priced = await priceLines(this.db, propertyId, body.rooms, { ...opts, ...(groupCtx ? { groupRates: groupCtx.rates } : {}), companyId });
+    return { id: newId(), body, priced, companyId, groupId: groupCtx?.group.id ?? null, businessDate: opts.businessDate };
+  }
+
+  /** Simpan reservasi yang sudah disiapkan. Panggil di dalam transaksi setelah lock + cek ketersediaan. */
+  async insertPrepared(tx: Tx, actor: ActorInfo, p: Awaited<ReturnType<ReservationService['prepare']>>) {
+    const { propertyId, organizationId } = actor.property;
+    const { body, priced, id } = p;
+    await this.assertRooms(tx, propertyId, priced);
+    let guestId = body.guestId;
+    if (!guestId) {
+      guestId = newId();
+      await tx.guest.create({ data: { id: guestId, organizationId, ...guestData(body.guest!), createdBy: actor.userId, updatedBy: actor.userId } });
+    }
+    const { number } = await nextDocumentNumber(tx, propertyId, 'RESERVATION');
+    const status = body.status as ReservationStatus;
+    await tx.reservation.create({
+      data: {
+        id,
+        propertyId,
+        number,
+        status,
+        guestId,
+        companyId: p.companyId,
+        groupId: p.groupId,
+        billing: body.billing,
+        source: body.source,
+        channelRef: body.channelRef ?? null,
+        ...this.stayRange(priced),
+        notes: body.notes ?? null,
+        specialRequests: body.specialRequests ?? null,
+        confirmedAt: status === 'CONFIRMED' ? new Date() : null,
+        createdBy: actor.userId,
+        updatedBy: actor.userId,
+      },
+    });
+    await this.insertLines(tx, id, propertyId, status, priced);
+    await audit(tx, actor, 'reservation.create', id, {
+      number,
+      status,
+      guestId,
+      source: body.source,
+      ...(p.companyId ? { companyId: p.companyId } : {}),
+      ...(p.groupId ? { groupId: p.groupId } : {}),
+      rooms: priced.map(lineSummary),
+    });
+    return { id, number };
+  }
+
+  withGuard<T>(work: () => Promise<T>): Promise<T> {
+    return this.withDoubleBookingGuard(work);
+  }
+
+  async create(actor: ActorInfo, body: CreateReservationBody, canOverride: boolean) {
+    const { propertyId } = actor.property;
+    const prepared = await this.prepare(actor, body, canOverride);
     const overbookingLimit = await getSetting(this.db, propertyId, SETTINGS.overbookingLimit);
-    const id = newId();
 
     await this.withDoubleBookingGuard(() =>
       this.db.$transaction(async (tx) => {
-        await this.assertRooms(tx, propertyId, priced);
-        await lockRoomTypes(tx, propertyId, priced.map((p) => p.roomType.id));
-        await assertAvailability(tx, propertyId, this.availabilityLines(priced), overbookingLimit);
-
-        let guestId = body.guestId;
-        if (!guestId) {
-          guestId = newId();
-          await tx.guest.create({ data: { id: guestId, organizationId, ...guestData(body.guest!), createdBy: actor.userId, updatedBy: actor.userId } });
-        }
-        const { number } = await nextDocumentNumber(tx, propertyId, 'RESERVATION');
-        const status = body.status as ReservationStatus;
-        await tx.reservation.create({
-          data: {
-            id,
-            propertyId,
-            number,
-            status,
-            guestId,
-            source: body.source,
-            channelRef: body.channelRef ?? null,
-            ...this.stayRange(priced),
-            notes: body.notes ?? null,
-            specialRequests: body.specialRequests ?? null,
-            confirmedAt: status === 'CONFIRMED' ? new Date() : null,
-            createdBy: actor.userId,
-            updatedBy: actor.userId,
-          },
-        });
-        await this.insertLines(tx, id, propertyId, status, priced);
-        await audit(tx, actor, 'reservation.create', id, { number, status, guestId, source: body.source, rooms: priced.map(lineSummary) });
+        await lockRoomTypes(tx, propertyId, prepared.priced.map((p) => p.roomType.id));
+        await assertAvailability(tx, propertyId, this.availabilityLines(prepared.priced, prepared.groupId), { overbookingLimit, businessDate: prepared.businessDate });
+        await this.insertPrepared(tx, actor, prepared);
       }),
     );
-    return this.view(propertyId, id);
+    return this.view(propertyId, prepared.id);
   }
 
   // ---------- Ubah ----------
@@ -260,11 +313,15 @@ export class ReservationService {
     const current = await this.current(propertyId, id);
     this.assertOpen(current.status);
     if (body.guestId && body.guestId !== current.guestId) await this.assertGuest(this.db, organizationId, body.guestId);
+    if (body.companyId && body.companyId !== current.companyId) await this.assertCompany(this.db, organizationId, body.companyId);
+    const companyId = body.companyId !== undefined ? body.companyId : current.companyId;
+    if ((body.billing ?? current.billing) !== 'GUEST_PAYS' && !companyId) throw new AppError(400, 'BILLING_COMPANY_REQUIRED');
 
     let priced: PricedLine[] | undefined;
+    const opts = await this.pricingContext(propertyId, canOverride);
     if (body.rooms) {
-      const opts = await this.pricingContext(propertyId, canOverride);
-      priced = await priceLines(this.db, propertyId, body.rooms, opts);
+      const group = current.groupId ? await this.groupContext(propertyId, current.groupId) : undefined;
+      priced = await priceLines(this.db, propertyId, body.rooms, { ...opts, ...(group ? { groupRates: group.rates } : {}), companyId });
     }
     const overbookingLimit = await getSetting(this.db, propertyId, SETTINGS.overbookingLimit);
 
@@ -274,6 +331,8 @@ export class ReservationService {
       ...(body.channelRef !== undefined ? { channelRef: body.channelRef } : {}),
       ...(body.notes !== undefined ? { notes: body.notes } : {}),
       ...(body.specialRequests !== undefined ? { specialRequests: body.specialRequests } : {}),
+      ...(body.companyId !== undefined ? { companyId: body.companyId } : {}),
+      ...(body.billing !== undefined ? { billing: body.billing } : {}),
       ...(priced ? this.stayRange(priced) : {}),
     };
 
@@ -285,7 +344,11 @@ export class ReservationService {
           await this.assertRooms(tx, propertyId, priced);
           const old = await tx.reservationRoom.findMany({ where: { reservationId: id }, select: { roomTypeId: true } });
           await lockRoomTypes(tx, propertyId, [...old.map((o) => o.roomTypeId), ...priced.map((p) => p.roomType.id)]);
-          await assertAvailability(tx, propertyId, this.availabilityLines(priced), overbookingLimit, id);
+          await assertAvailability(tx, propertyId, this.availabilityLines(priced, current.groupId), {
+            overbookingLimit,
+            businessDate: opts.businessDate,
+            excludeReservationId: id,
+          });
           before = { arrivalDate: fromDbDate(current.arrivalDate), departureDate: fromDbDate(current.departureDate) };
           await tx.reservationRoom.deleteMany({ where: { reservationId: id } });
           await this.insertLines(tx, id, propertyId, current.status as ReservationStatus, priced);
@@ -434,12 +497,57 @@ export class ReservationService {
     return this.view(propertyId, id);
   }
 
+  // ---------- Tagih denda ----------
+  /**
+   * Folio non-tamu untuk denda batal / no-show: charge kode denda (setting frontOffice.cancellationChargeCode)
+   * sebesar denda yang tercatat (sudah termasuk pajak), lalu semua deposit yang belum dipakai diterapkan (DEPAPP).
+   * Sisa tagihan dilunasi atau di-CL; kelebihan deposit di-refund lewat folio.
+   */
+  async penaltyFolio(actor: ActorInfo, id: string) {
+    const { propertyId } = actor.property;
+    const r = await this.db.reservation.findFirst({ where: { id, propertyId }, include: { guest: { select: { fullName: true } }, company: { select: { name: true } } } });
+    if (!r) throw new AppError(404, 'NOT_FOUND');
+    if (r.status !== 'CANCELLED' && r.status !== 'NO_SHOW') throw new AppError(409, 'RESERVATION_STATUS_INVALID', undefined, { status: r.status }, { status: r.status });
+    const penalty = new Decimal(r.cancelPenalty ?? 0);
+    if (penalty.lte(0)) throw new AppError(409, 'PENALTY_NONE');
+    if (await this.db.folio.findFirst({ where: { reservationId: id, type: 'NON_GUEST' }, select: { id: true } })) throw new AppError(409, 'PENALTY_FOLIO_EXISTS');
+    const codeValue = await getSetting(this.db, propertyId, SETTINGS.cancellationChargeCode);
+    const code = await this.db.transactionCode.findFirst({ where: { propertyId, code: codeValue, isActive: true } });
+    if (!code || !['ROOM', 'OTHER_REVENUE'].includes(code.group)) throw new AppError(409, 'TRANSACTION_CODE_INVALID', undefined, { code: codeValue }, { code: codeValue });
+    const depositApp = await this.db.transactionCode.findFirst({ where: { propertyId, code: 'DEPAPP', isActive: true } });
+    const deposits = await this.db.reservationDeposit.findMany({ where: { reservationId: id }, orderBy: { createdAt: 'asc' } });
+    const applied = new Set(
+      (await this.db.folioLine.findMany({ where: { reservationDepositId: { in: deposits.map((d) => d.id) } }, select: { reservationDepositId: true } })).map((x) => x.reservationDepositId),
+    );
+    const toApply = deposits.filter((d) => !applied.has(d.id));
+    if (toApply.length && !depositApp) throw new AppError(409, 'TRANSACTION_CODE_INVALID', undefined, { code: 'DEPAPP' }, { code: 'DEPAPP' });
+    const bd = (await getBusinessDate(this.db, propertyId)).businessDate;
+    // denda tercatat sudah termasuk service & pajak; kode harga sebelum pajak → hitung harga dasarnya
+    const input = code.priceIncludesTax ? penalty : await new TaxCalculator(this.db).baseFromTotal(code.id, penalty, bd);
+    const folioId = newId();
+    await this.db.$transaction(async (tx) => {
+      const { number } = await nextDocumentNumber(tx, propertyId, 'FOLIO');
+      await tx.folio.create({
+        data: { id: folioId, propertyId, number, type: 'NON_GUEST', reservationId: id, guestId: r.guestId, companyId: r.companyId, name: r.guest.fullName, createdBy: actor.userId },
+      });
+      const label = r.status === 'NO_SHOW' ? 'No-show' : 'Denda pembatalan';
+      await postFolioLine(tx, { folioId, propertyId, businessDate: bd, kind: 'CHARGE', code, inputAmount: input, description: `${label} ${r.number}`, actor, reference: r.number });
+      for (const d of toApply) {
+        await postFolioLine(tx, { folioId, propertyId, businessDate: bd, kind: 'PAYMENT', code: depositApp!, inputAmount: d.amount, description: `Deposit ${d.number}`, actor, reservationDepositId: d.id, reference: d.number });
+      }
+      await audit(tx, actor, 'reservation.penalty_folio', id, { folio: number, penalty: fmt(penalty), deposits: toApply.map((d) => d.number) });
+    });
+    return folioId;
+  }
+
   // ---------- Baca ----------
   async view(propertyId: string, id: string) {
     const r = await this.db.reservation.findFirst({
       where: { id, propertyId },
       include: {
         guest: { select: { id: true, fullName: true, phone: true, email: true, isVip: true } },
+        company: { select: { id: true, code: true, name: true } },
+        group: { select: { id: true, number: true, name: true } },
         rooms: {
           orderBy: { lineNo: 'asc' },
           include: {
@@ -471,6 +579,8 @@ export class ReservationService {
     );
     const deposit = r.deposits.reduce((s, d) => s.plus(d.amount), ZERO);
     const total = sumTotals(lineTotals);
+    const penaltyFolio = await this.db.folio.findFirst({ where: { reservationId: id, type: 'NON_GUEST' }, select: { id: true, number: true, status: true } });
+    const penaltyBalance = penaltyFolio ? await this.db.folioLine.aggregate({ where: { folioId: penaltyFolio.id }, _sum: { amount: true } }) : null;
     const due = required.minus(deposit);
 
     return {
@@ -493,6 +603,10 @@ export class ReservationService {
       createdAt: r.createdAt,
       updatedAt: r.updatedAt,
       guest: r.guest,
+      company: r.company,
+      group: r.group,
+      billing: r.billing,
+      penaltyFolio: penaltyFolio ? { ...penaltyFolio, balance: fmt(penaltyBalance?._sum.amount ?? 0) } : null,
       rooms: r.rooms.map((line, i) => ({
         id: line.id,
         lineNo: line.lineNo,
@@ -529,6 +643,8 @@ export class ReservationService {
         ? { arrivalDate: { ...(q.arrivalFrom ? { gte: toDbDate(q.arrivalFrom) } : {}), ...(q.arrivalTo ? { lte: toDbDate(q.arrivalTo) } : {}) } }
         : {}),
       ...(q.stayDate ? { arrivalDate: { lte: toDbDate(q.stayDate) }, departureDate: { gt: toDbDate(q.stayDate) } } : {}),
+      ...(q.groupId ? { groupId: q.groupId } : {}),
+      ...(q.companyId ? { companyId: q.companyId } : {}),
       ...(q.q
         ? {
             OR: [
@@ -548,6 +664,8 @@ export class ReservationService {
         take: q.limit,
         include: {
           guest: { select: { id: true, fullName: true, phone: true, isVip: true } },
+          company: { select: { id: true, code: true, name: true } },
+          group: { select: { id: true, number: true, name: true } },
           rooms: { orderBy: { lineNo: 'asc' }, select: { adults: true, children: true, roomType: { select: { code: true } }, room: { select: { number: true } } } },
         },
       }),
@@ -564,6 +682,8 @@ export class ReservationService {
         departureDate: fromDbDate(r.departureDate),
         nights: nightsBetween(fromDbDate(r.arrivalDate), fromDbDate(r.departureDate)),
         guest: r.guest,
+        company: r.company,
+        group: r.group,
         roomCount: r.rooms.length,
         roomTypes: [...new Set(r.rooms.map((l) => l.roomType.code))],
         roomNumbers: r.rooms.flatMap((l) => (l.room ? [l.room.number] : [])),

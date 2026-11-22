@@ -3,12 +3,14 @@
  *  - Semua baris append-only; koreksi = baris pembalik (void) dengan jurnal pembalik
  *  - Void hanya di business date yang sama dan dibatasi nilai per role (approval limit `folio.void`)
  *  - Pembayaran tercatat di shift kasir user
+ *  - Pembayaran kode CL (arTransfer) memindahkan saldo ke city ledger: invoice AR dibuat di transaksi yang sama
  */
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import type { ZodOpenApiPathsObject } from 'zod-openapi';
 import type { AccessService } from '../../core/auth/access.js';
 import { propertyOf, requireAuth, requirePermission, requireProperty } from '../../core/auth/middleware.js';
+import { permissionKey } from '../../core/auth/permissions.js';
 import type { TokenService } from '../../core/auth/tokens.js';
 import { recordAudit } from '../../core/audit/audit.service.js';
 import { getBusinessDate } from '../../core/business-date/business-date.service.js';
@@ -23,8 +25,10 @@ import { errorResponse, propertyHeaderParams, protectedErrors } from '../../core
 import { jsonContent } from '../../core/openapi/schemas.js';
 import { fromDbDate, toDbDate } from '../../core/time/date.js';
 import type { Prisma } from '../../generated/prisma/client.js';
+import { assertTransferAllowed, createFolioInvoice, voidFolioInvoice } from '../city-ledger/ar.service.js';
 import {
   chargeSchema,
+  closeFolioSchema,
   createFolioSchema,
   folioListSchema,
   folioQuerySchema,
@@ -34,7 +38,8 @@ import {
   transferSchema,
   voidSchema,
 } from './front-desk.schema.js';
-import { folioBalance, postFolioLine, shiftFor } from './ledger.js';
+import { folioBalance, postFolioLine, routeFor, shiftFor } from './ledger.js';
+import { emitAr } from '../city-ledger/city-ledger.routes.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -59,7 +64,7 @@ export const auditFolio = (tx: Tx, actor: ActorInfo, action: string, folioId: st
 export async function createFolio(
   tx: Tx,
   actor: ActorInfo,
-  input: { reservationId: string; reservationRoomId: string; guestId: string; name: string },
+  input: { reservationId: string; reservationRoomId: string; guestId: string; name: string; companyId?: string | null },
 ): Promise<{ id: string; number: string }> {
   const id = newId();
   const { number } = await nextDocumentNumber(tx, actor.property.propertyId, 'FOLIO');
@@ -83,12 +88,15 @@ export class FolioService {
   }
 
   async list(propertyId: string, q: z.infer<typeof folioQuerySchema>) {
-    if (!q.reservationId && !q.reservationRoomId) throw new AppError(400, 'VALIDATION_FAILED', undefined, [{ path: 'reservationId', message: 'Isi reservationId atau reservationRoomId' }]);
+    if (!q.reservationId && !q.reservationRoomId && !q.groupId) {
+      throw new AppError(400, 'VALIDATION_FAILED', undefined, [{ path: 'reservationId', message: 'Isi reservationId, reservationRoomId atau groupId' }]);
+    }
     const rows = await this.db.folio.findMany({
       where: {
         propertyId,
         ...(q.reservationId ? { reservationId: q.reservationId } : {}),
         ...(q.reservationRoomId ? { reservationRoomId: q.reservationRoomId } : {}),
+        ...(q.groupId ? { groupId: q.groupId } : {}),
         ...(q.status ? { status: q.status } : {}),
       },
       orderBy: { number: 'asc' },
@@ -97,6 +105,7 @@ export class FolioService {
     return rows.map((r) => ({
       id: r.id,
       number: r.number,
+      type: r.type,
       name: r.name,
       status: r.status,
       balance: fmt(balances.get(r.id) ?? ZERO),
@@ -126,6 +135,10 @@ export class FolioService {
     const room = f.reservationRoomId
       ? await this.db.reservationRoom.findUnique({ where: { id: f.reservationRoomId }, select: { room: { select: { number: true } } } })
       : null;
+    const group = f.groupId ? await this.db.reservationGroup.findUnique({ where: { id: f.groupId }, select: { id: true, number: true, name: true } }) : null;
+    const invoices = new Map(
+      (await this.db.arInvoice.findMany({ where: { folioLineId: { in: lineIds } }, select: { id: true, number: true, folioLineId: true } })).map((i) => [i.folioLineId!, { id: i.id, number: i.number }]),
+    );
     let charges = ZERO;
     let payments = ZERO;
     for (const l of lines) {
@@ -135,9 +148,11 @@ export class FolioService {
     return {
       id: f.id,
       number: f.number,
+      type: f.type,
       name: f.name,
       status: f.status,
       invoiceNumber: f.invoiceNumber,
+      group,
       reservationId: f.reservationId,
       reservationRoomId: f.reservationRoomId,
       room: room?.room?.number ?? null,
@@ -158,6 +173,7 @@ export class FolioService {
         voidedBy: voidedBy.get(l.id) ?? null,
         transferred: transferred.has(l.id),
         nightDate: l.nightDate ? fromDbDate(l.nightDate) : null,
+        arInvoice: invoices.get(l.id) ?? null,
         createdAt: l.createdAt,
         createdBy: users.get(l.createdBy) ?? null,
       })),
@@ -192,10 +208,17 @@ export class FolioService {
     this.assertOpen(f);
     const code = await this.code(propertyId, body.transactionCodeId, CHARGE_GROUPS, 'CHARGE_CODE_INVALID');
     const bd = (await getBusinessDate(this.db, propertyId)).businessDate;
-    const description = body.description?.trim() || (code.name as { id: string }).id;
+    let description = body.description?.trim() || (code.name as { id: string }).id;
+    // routing instruction: tagihan kamar ini otomatis ke folio lain (master folio, folio perusahaan, kamar lain)
+    const target = await routeFor(this.db, f.reservationRoomId, f.id, code);
+    if (target) {
+      const room = (await this.db.reservationRoom.findUnique({ where: { id: f.reservationRoomId! }, select: { room: { select: { number: true } } } }))?.room?.number;
+      description = `${room ? `Kamar ${room}` : f.number} · ${description}`.slice(0, 200);
+    }
+    const folioId = target?.id ?? id;
     await this.db.$transaction(async (tx) => {
       const line = await postFolioLine(tx, {
-        folioId: id,
+        folioId,
         propertyId,
         businessDate: bd,
         kind: 'CHARGE',
@@ -205,19 +228,26 @@ export class FolioService {
         actor,
         reference: body.reference ?? null,
       });
-      await auditFolio(tx, actor, 'folio.charge', id, { line: line.id, code: code.code, amount: fmt(line.total) });
+      await auditFolio(tx, actor, 'folio.charge', folioId, { line: line.id, code: code.code, amount: fmt(line.total), ...(target ? { routedFrom: f.number } : {}) });
     });
-    return this.view(propertyId, id);
+    return this.view(propertyId, folioId);
   }
 
-  async payment(actor: ActorInfo, id: string, body: z.infer<typeof paymentSchema>) {
+  async payment(actor: ActorInfo, id: string, body: z.infer<typeof paymentSchema>, canApprove = false) {
     const propertyId = actor.property.propertyId;
     const f = await this.folio(propertyId, id);
     this.assertOpen(f);
     const code = await this.code(propertyId, body.transactionCodeId, PAYMENT_GROUPS, 'PAYMENT_CODE_INVALID');
+    if (code.arTransfer && !body.arAccountId) throw new AppError(400, 'AR_ACCOUNT_REQUIRED');
     const bd = (await getBusinessDate(this.db, propertyId)).businessDate;
     const shiftId = await shiftFor(this.db, propertyId, actor.userId);
+    const room = code.arTransfer && f.reservationRoomId
+      ? (await this.db.reservationRoom.findUnique({ where: { id: f.reservationRoomId }, select: { room: { select: { number: true } } } }))?.room?.number ?? null
+      : null;
     await this.db.$transaction(async (tx) => {
+      const account = code.arTransfer
+        ? await assertTransferAllowed(tx, actor, { arAccountId: body.arAccountId!, overrideCreditLimit: body.overrideCreditLimit, canApprove }, new Decimal(body.amount), bd)
+        : null;
       const line = await postFolioLine(tx, {
         folioId: id,
         propertyId,
@@ -230,7 +260,31 @@ export class FolioService {
         shiftId,
         reference: body.reference ?? null,
       });
-      await auditFolio(tx, actor, 'folio.payment', id, { line: line.id, code: code.code, amount: fmt(line.total) });
+      const invoice = account
+        ? await createFolioInvoice(tx, actor, { account, folio: f, room, lineId: line.id, amount: line.total, businessDate: bd, journalEntryId: line.journal.id })
+        : null;
+      await auditFolio(tx, actor, 'folio.payment', id, { line: line.id, code: code.code, amount: fmt(line.total), ...(invoice ? { arInvoice: invoice.number } : {}) });
+    });
+    return this.view(propertyId, id);
+  }
+
+  /** Tutup master folio / folio non-tamu. Folio kamar ditutup lewat check-out. */
+  async close(actor: ActorInfo, id: string, version: number) {
+    const propertyId = actor.property.propertyId;
+    const f = await this.folio(propertyId, id);
+    this.assertOpen(f);
+    if (f.type === 'GUEST') throw new AppError(409, 'FOLIO_CLOSE_VIA_CHECKOUT');
+    const bal = await folioBalance(this.db, id);
+    if (!bal.isZero()) throw new AppError(409, 'FOLIO_BALANCE_NOT_ZERO', undefined, { folioId: f.id, balance: fmt(bal) }, { folio: f.number, balance: fmt(bal) });
+    await this.db.$transaction(async (tx) => {
+      const hasLines = await tx.folioLine.count({ where: { folioId: id } });
+      const invoice = hasLines ? (await nextDocumentNumber(tx, propertyId, 'INVOICE')).number : null;
+      const r = await tx.folio.updateMany({
+        where: { id, version, status: 'OPEN' },
+        data: { status: 'CLOSED', invoiceNumber: invoice, closedAt: new Date(), closedBy: actor.userId, version: { increment: 1 } },
+      });
+      if (r.count === 0) throw new AppError(409, 'VERSION_CONFLICT');
+      await auditFolio(tx, actor, 'folio.close', id, { number: f.number, invoice });
     });
     return this.view(propertyId, id);
   }
@@ -249,6 +303,7 @@ export class FolioService {
     const f = await this.folio(propertyId, id);
     this.assertOpen(f);
     const code = await this.code(propertyId, body.transactionCodeId, PAYMENT_GROUPS, 'PAYMENT_CODE_INVALID');
+    if (code.arTransfer) throw new AppError(400, 'PAYMENT_CODE_INVALID');
     const amount = new Decimal(body.amount);
     const credit = (await folioBalance(this.db, id)).negated();
     if (amount.lte(0) || amount.gt(credit)) throw new AppError(409, 'REFUND_EXCEEDS_CREDIT', undefined, { credit: fmt(credit) }, { credit: fmt(credit.isNegative() ? ZERO : credit) });
@@ -298,8 +353,11 @@ export class FolioService {
     if (fromDbDate(line.businessDate) !== bd) throw new AppError(409, 'VOID_PAST_DATE', undefined, undefined, { date: fromDbDate(line.businessDate) });
     await this.assertLimit(actor, 'folio.void', line.amount.abs());
     const shiftId = line.kind === 'PAYMENT' ? await shiftFor(this.db, propertyId, actor.userId) : null;
+    const arInvoice = line.kind === 'PAYMENT' ? await this.db.arInvoice.findUnique({ where: { folioLineId: line.id }, select: { arAccountId: true } }) : null;
 
     await this.db.$transaction(async (tx) => {
+      // transfer CL: invoice AR ikut void (ditolak bila sudah ada pelunasan)
+      if (arInvoice) await voidFolioInvoice(tx, actor, line.id);
       const v = await postFolioLine(tx, {
         folioId: line.folioId,
         propertyId,
@@ -315,7 +373,7 @@ export class FolioService {
       });
       await auditFolio(tx, actor, 'folio.void', line.folioId, { line: line.id, void: v.id, code: line.code, amount: fmt(line.amount) }, reason);
     });
-    return this.view(propertyId, line.folioId);
+    return { ...(await this.view(propertyId, line.folioId)), arAccountId: arInvoice?.arAccountId ?? null };
   }
 
   /** Pindahkan tagihan ke folio lain (misal ke folio perusahaan). Tanpa jurnal: keduanya guest ledger. */
@@ -397,9 +455,17 @@ export function folioRoutes(db: Db, tokens: TokenService, access: AccessService)
     res.status(201).json(f);
   });
   router.post('/:id/payments', requirePermission('folio', 'create'), async (req, res) => {
-    const f = await service.payment(actorInfo(req), idParamSchema.parse(req.params).id, paymentSchema.parse(req.body));
+    const body = paymentSchema.parse(req.body);
+    const canApprove = propertyOf(req).permissions.has(permissionKey('city_ledger', 'approve'));
+    const f = await service.payment(actorInfo(req), idParamSchema.parse(req.params).id, body, canApprove);
     emit(res, req, f);
+    if (body.arAccountId && f.lines.some((l) => l.arInvoice)) emitAr(res, req, { accountId: body.arAccountId });
     res.status(201).json(f);
+  });
+  router.post('/:id/close', requirePermission('folio', 'update'), async (req, res) => {
+    const f = await service.close(actorInfo(req), idParamSchema.parse(req.params).id, closeFolioSchema.parse(req.body).version);
+    emit(res, req, f);
+    res.json(f);
   });
   return router;
 }
@@ -409,8 +475,9 @@ export function folioLineRoutes(db: Db, tokens: TokenService, access: AccessServ
   const router = Router();
   router.use(requireAuth(tokens), requireProperty(access));
   router.post('/:id/void', requirePermission('folio', 'update'), async (req, res) => {
-    const f = await service.voidLine(actorInfo(req), idParamSchema.parse(req.params).id, voidSchema.parse(req.body).reason);
+    const { arAccountId, ...f } = await service.voidLine(actorInfo(req), idParamSchema.parse(req.params).id, voidSchema.parse(req.body).reason);
     emit(res, req, f);
+    if (arAccountId) emitAr(res, req, { accountId: arAccountId });
     res.json(f);
   });
   router.post('/:id/transfer', requirePermission('folio', 'update'), async (req, res) => {
@@ -432,7 +499,7 @@ export const folioPaths: ZodOpenApiPathsObject = {
   '/api/v1/folios': {
     get: {
       tags,
-      summary: 'Daftar folio reservasi / kamar',
+      summary: 'Daftar folio reservasi / kamar / grup',
       requestParams: { ...header, query: folioQuerySchema },
       responses: { '200': { description: 'Folio', content: jsonContent(folioListSchema) }, ...protectedErrors },
     },
@@ -452,7 +519,9 @@ export const folioPaths: ZodOpenApiPathsObject = {
     post: {
       tags,
       summary: 'Posting tagihan',
-      description: 'Transaction code grup ROOM, FNB, OTHER_REVENUE atau PAID_OUT. Service & pajak dihitung otomatis dan jurnal dibuat. Butuh izin `folio:create`.',
+      description:
+        'Transaction code grup ROOM, FNB, OTHER_REVENUE atau PAID_OUT. Service & pajak dihitung otomatis dan jurnal dibuat. ' +
+        'Bila kamar folio ini punya routing yang cocok, tagihan masuk ke folio tujuan dan respons berisi folio tujuan. Butuh izin `folio:create`.',
       requestParams: withId,
       requestBody: { content: jsonContent(chargeSchema) },
       responses: { '201': view, ...protectedErrors, '409': errorResponse('FOLIO_CLOSED, PERIOD_NOT_OPEN') },
@@ -462,10 +531,27 @@ export const folioPaths: ZodOpenApiPathsObject = {
     post: {
       tags,
       summary: 'Terima pembayaran',
-      description: 'Transaction code grup PAYMENT (tunai, kartu, QRIS, transfer, city ledger). Tercatat di shift kasir Anda. Butuh izin `folio:create`.',
+      description:
+        'Transaction code grup PAYMENT (tunai, kartu, QRIS, transfer, city ledger). Tercatat di shift kasir Anda. ' +
+        'Kode transfer city ledger (CL) wajib `arAccountId`: invoice AR dibuat otomatis dan saldo dicek terhadap credit limit akun. Butuh izin `folio:create`.',
       requestParams: withId,
       requestBody: { content: jsonContent(paymentSchema) },
-      responses: { '201': view, ...protectedErrors, '409': errorResponse('FOLIO_CLOSED, SHIFT_REQUIRED') },
+      responses: {
+        '201': view,
+        ...protectedErrors,
+        '403': errorResponse('AR_CREDIT_OVERRIDE_LIMIT'),
+        '409': errorResponse('FOLIO_CLOSED, SHIFT_REQUIRED, AR_ACCOUNT_ON_HOLD, AR_CREDIT_LIMIT_EXCEEDED'),
+      },
+    },
+  },
+  '/api/v1/folios/{id}/close': {
+    post: {
+      tags,
+      summary: 'Tutup master folio / folio non-tamu',
+      description: 'Saldo harus nol (lunasi atau transfer ke city ledger). Folio kamar ditutup lewat check-out. Butuh izin `folio:update`.',
+      requestParams: withId,
+      requestBody: { content: jsonContent(closeFolioSchema) },
+      responses: { '200': view, ...protectedErrors, '409': errorResponse('FOLIO_BALANCE_NOT_ZERO, FOLIO_CLOSE_VIA_CHECKOUT, VERSION_CONFLICT') },
     },
   },
   '/api/v1/folios/{id}/refunds': {
@@ -486,6 +572,7 @@ export const folioPaths: ZodOpenApiPathsObject = {
       summary: 'Void baris folio',
       description:
         'Membuat baris + jurnal pembalik. Hanya di business date yang sama (setelah night audit gunakan adjustment). ' +
+        'Void transfer CL ikut membatalkan invoice AR-nya (ditolak bila sudah ada pelunasan). ' +
         'Nilai dibatasi approval limit `folio.void` role Anda. Butuh izin `folio:update`.',
       requestParams: withId,
       requestBody: { content: jsonContent(voidSchema) },
