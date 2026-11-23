@@ -235,6 +235,7 @@ async function seedProperty(
         includesBreakfast: plan.includesBreakfast,
         freeCancelDays: plan.freeCancelDays,
         cancelPenalty: plan.cancelPenalty,
+        noShowPenalty: 'noShowPenalty' in plan ? plan.noShowPenalty : 'FIRST_NIGHT',
         deposit: plan.deposit,
         restricted: 'restricted' in plan ? plan.restricted : false,
         sortOrder: index,

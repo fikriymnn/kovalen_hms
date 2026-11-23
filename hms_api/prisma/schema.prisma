@@ -83,6 +83,7 @@ model Property {
 
   arAccounts        ArAccount[]
   reservationGroups ReservationGroup[]
+  nightAudits       NightAudit[]
 
   @@index([organizationId])
   @@map("properties")
@@ -850,6 +851,9 @@ model RatePlan {
   freeCancelDays    Int?         @map("free_cancel_days")
   cancelPenalty     PolicyAmount @default(FIRST_NIGHT) @map("cancel_penalty")
   cancelPercent     Decimal?     @map("cancel_percent") @db.Decimal(5, 2)
+  /// Denda bila tamu tidak datang (no-show), tidak ikut aturan bebas batal
+  noShowPenalty     PolicyAmount @default(FIRST_NIGHT) @map("no_show_penalty")
+  noShowPercent     Decimal?     @map("no_show_percent") @db.Decimal(5, 2)
   deposit           PolicyAmount @default(NONE)
   depositPercent    Decimal?     @map("deposit_percent") @db.Decimal(5, 2)
   sortOrder         Int          @default(0) @map("sort_order")
@@ -934,6 +938,9 @@ model Reservation {
   cancelledBy     String?            @map("cancelled_by") @db.Uuid
   cancelReason    String?            @map("cancel_reason")
   cancelPenalty   Decimal?           @map("cancel_penalty") @db.Decimal(18, 2)
+  /// Ditandai no-show oleh night audit
+  noShowAt        DateTime?          @map("no_show_at") @db.Timestamptz(3)
+  noShowBy        String?            @map("no_show_by") @db.Uuid
   version         Int                @default(1)
   createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   createdBy       String?            @map("created_by") @db.Uuid
@@ -1545,4 +1552,65 @@ model CompanyRatePlan {
   @@id([companyId, ratePlanId])
   @@index([ratePlanId])
   @@map("company_rate_plans")
+}
+
+// ─── Night audit (Fase 1, langkah 1.4) ───────────────────────
+
+enum NightAuditStatus {
+  RUNNING
+  COMPLETED
+  FAILED
+
+  @@map("night_audit_status")
+}
+
+enum NightAuditReportKind {
+  MANAGER_FLASH
+  OCCUPANCY
+  REVENUE
+  TRIAL_BALANCE
+  HIGH_BALANCE
+  RATE_VARIANCE
+  NO_SHOW_CANCEL
+
+  @@map("night_audit_report_kind")
+}
+
+/// Satu night audit per hotel per business date. Langkah aman diulang; COMPLETED tidak bisa diubah.
+model NightAudit {
+  id           String           @id @db.Uuid
+  propertyId   String           @map("property_id") @db.Uuid
+  businessDate DateTime         @map("business_date") @db.Date
+  status       NightAuditStatus @default(RUNNING)
+  /// Hasil per langkah: { noShow: {...}, roomCharges: {...}, housekeeping: {...}, reports: {...} }
+  steps        Json             @default("{}")
+  error        Json?
+  attempts     Int              @default(1)
+  startedAt    DateTime         @default(now()) @map("started_at") @db.Timestamptz(3)
+  startedBy    String           @map("started_by") @db.Uuid
+  completedAt  DateTime?        @map("completed_at") @db.Timestamptz(3)
+  updatedAt    DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  property Property           @relation(fields: [propertyId], references: [id])
+  reports  NightAuditReport[]
+
+  @@unique([propertyId, businessDate])
+  @@map("night_audits")
+}
+
+/// Snapshot laporan night audit (append-only)
+model NightAuditReport {
+  id           String               @id @db.Uuid
+  nightAuditId String               @map("night_audit_id") @db.Uuid
+  propertyId   String               @map("property_id") @db.Uuid
+  businessDate DateTime             @map("business_date") @db.Date
+  kind         NightAuditReportKind
+  data         Json
+  createdAt    DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  nightAudit NightAudit @relation(fields: [nightAuditId], references: [id])
+
+  @@unique([nightAuditId, kind])
+  @@index([propertyId, businessDate])
+  @@map("night_audit_reports")
 }

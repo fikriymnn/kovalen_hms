@@ -42,11 +42,11 @@ export function queryKeysFor(e: HmsEvent): unknown[][] {
     case 'numbering':
       return [['settings']];
     case 'reservation':
-      return [['reservations'], ['reservation'], ['availability'], ['stays'], ['groups'], ['group']];
+      return [['reservations'], ['reservation'], ['availability'], ['stays'], ['groups'], ['group'], ['night-audit']];
     case 'stay':
-      return [['stays'], ['rooms'], ['routes']];
+      return [['stays'], ['rooms'], ['routes'], ['night-audit']];
     case 'folio':
-      return [['folio'], ['folios'], ['stays'], ['group']];
+      return [['folio'], ['folios'], ['stays'], ['group'], ['night-audit']];
     case 'group':
       return [['groups'], ['group'], ['availability']];
     case 'company':
@@ -54,13 +54,17 @@ export function queryKeysFor(e: HmsEvent): unknown[][] {
     case 'ar':
       return [['ar'], ['companies'], ['folio'], ['cashier-shift']];
     case 'cashier_shift':
-      return [['cashier-shift']];
+      return [['cashier-shift'], ['night-audit']];
     case 'rate_plan':
       return [['rate-plans'], ['rate-days']];
     case 'guest':
       return [['guests']];
     case 'license':
       return [['license']];
+    case 'business_date':
+      return [['business-date'], ['night-audit'], ['stays'], ['reservations']];
+    case 'night_audit':
+      return [['night-audit']];
     case 'property':
       return [['property']];
     default:

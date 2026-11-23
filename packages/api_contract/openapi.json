@@ -63,6 +63,10 @@
     {
       "name": "City Ledger",
       "description": "Piutang usaha: akun, invoice, pembayaran, credit note, statement, aging"
+    },
+    {
+      "name": "Night Audit",
+      "description": "Tutup hari: no-show, room charge otomatis, ganti business date, laporan harian"
     }
   ],
   "security": [
@@ -12856,6 +12860,185 @@
         }
       }
     },
+    "/api/v1/groups/{id}/arrivals": {
+      "get": {
+        "tags": [
+          "Groups"
+        ],
+        "summary": "Kedatangan grup hari ini (untuk check-in sekaligus)",
+        "description": "Kamar reservasi grup yang belum check-in dengan kedatangan s/d business date, beserta kendalanya. Butuh izin `group:read` dan `stay:read`.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Property-Id",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "ID hotel aktif (dari `user.properties[].id` di respons login)"
+            },
+            "required": true,
+            "description": "ID hotel aktif (dari `user.properties[].id` di respons login)"
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Kedatangan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupArrivals"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "PROPERTY_REQUIRED atau VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED atau TOKEN_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/groups/{id}/check-in": {
+      "post": {
+        "tags": [
+          "Groups"
+        ],
+        "summary": "Check-in grup sekaligus",
+        "description": "Tiap reservasi diproses terpisah: yang gagal (identitas wajib, kamar belum siap, versi berubah) dilewati dengan alasannya, yang lain tetap check-in. Dengan `autoAssign`, kamar yang belum di-assign diisi kamar siap (VC/INS) tipe yang sama. Routing ke master folio dibuat seperti check-in biasa. Butuh izin `stay:create`.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Property-Id",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "ID hotel aktif (dari `user.properties[].id` di respons login)"
+            },
+            "required": true,
+            "description": "ID hotel aktif (dari `user.properties[].id` di respons login)"
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupCheckInRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Hasil per reservasi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupCheckInResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "PROPERTY_REQUIRED atau VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED atau TOKEN_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "GROUP_CANCELLED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/groups/{id}/cancel": {
       "post": {
         "tags": [
@@ -14214,6 +14397,432 @@
         }
       }
     },
+    "/api/v1/night-audit/preview": {
+      "get": {
+        "tags": [
+          "Night Audit"
+        ],
+        "summary": "Checklist sebelum night audit",
+        "description": "BLOCK harus diselesaikan dulu: audit lain sedang berjalan, shift kasir terbuka (setting `nightAudit.requireCashierShiftsClosed`), tamu yang seharusnya check-out, periode fiskal tidak OPEN, kedatangan tertunda bila no-show otomatis dimatikan. WARN hanya informasi. Butuh izin `night_audit:read`.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Property-Id",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "ID hotel aktif (dari `user.properties[].id` di respons login)"
+            },
+            "required": true,
+            "description": "ID hotel aktif (dari `user.properties[].id` di respons login)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Checklist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NightAuditPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "PROPERTY_REQUIRED atau VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED atau TOKEN_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/night-audit/run": {
+      "post": {
+        "tags": [
+          "Night Audit"
+        ],
+        "summary": "Jalankan night audit (tutup hari)",
+        "description": "Urutan: no-show (TENTATIVE dibatalkan tanpa denda; CONFIRMED/GUARANTEED menjadi NO_SHOW dengan denda no-show rate plan dan folio denda otomatis), room charge malam ini (routing berlaku), kamar terisi menjadi kotor, snapshot laporan, lalu business date maju satu hari. Audit yang gagal bisa dijalankan lagi dan melanjutkan dari langkah yang belum selesai. Butuh izin `night_audit:create`.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Property-Id",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "ID hotel aktif (dari `user.properties[].id` di respons login)"
+            },
+            "required": true,
+            "description": "ID hotel aktif (dari `user.properties[].id` di respons login)"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunNightAuditRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Night audit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NightAudit"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "PROPERTY_REQUIRED atau VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED atau TOKEN_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "NIGHT_AUDIT_BLOCKED (details.checks), NIGHT_AUDIT_RUNNING, NIGHT_AUDIT_DATE_MISMATCH, TRANSACTION_CODE_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/night-audit": {
+      "get": {
+        "tags": [
+          "Night Audit"
+        ],
+        "summary": "Riwayat night audit",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Property-Id",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "ID hotel aktif (dari `user.properties[].id` di respons login)"
+            },
+            "required": true,
+            "description": "ID hotel aktif (dari `user.properties[].id` di respons login)"
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 31,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "schema": {
+              "description": "Ambil audit sebelum tanggal ini (halaman berikutnya)",
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+              "example": "2026-12-24"
+            },
+            "description": "Ambil audit sebelum tanggal ini (halaman berikutnya)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Riwayat (terbaru dulu)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NightAuditSummary"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "PROPERTY_REQUIRED atau VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED atau TOKEN_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/night-audit/{date}": {
+      "get": {
+        "tags": [
+          "Night Audit"
+        ],
+        "summary": "Detail night audit satu business date",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Property-Id",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "ID hotel aktif (dari `user.properties[].id` di respons login)"
+            },
+            "required": true,
+            "description": "ID hotel aktif (dari `user.properties[].id` di respons login)"
+          },
+          {
+            "in": "path",
+            "name": "date",
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+              "example": "2026-12-24"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Night audit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NightAudit"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "PROPERTY_REQUIRED atau VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED atau TOKEN_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/night-audit/{date}/reports/{kind}": {
+      "get": {
+        "tags": [
+          "Night Audit"
+        ],
+        "summary": "Snapshot laporan night audit",
+        "description": "Manager Flash, Occupancy, Revenue per kode, Trial Balance harian, High Balance, Rate Variance, No-show & pembatalan. Isi tidak berubah setelah audit selesai.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Property-Id",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "ID hotel aktif (dari `user.properties[].id` di respons login)"
+            },
+            "required": true,
+            "description": "ID hotel aktif (dari `user.properties[].id` di respons login)"
+          },
+          {
+            "in": "path",
+            "name": "date",
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+              "example": "2026-12-24"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "kind",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MANAGER_FLASH",
+                "OCCUPANCY",
+                "REVENUE",
+                "TRIAL_BALANCE",
+                "HIGH_BALANCE",
+                "RATE_VARIANCE",
+                "NO_SHOW_CANCEL"
+              ]
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Laporan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NightAuditReport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "PROPERTY_REQUIRED atau VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED atau TOKEN_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/license/status": {
       "get": {
         "tags": [
@@ -14613,7 +15222,8 @@
               "cashier_shift",
               "company",
               "group",
-              "city_ledger"
+              "city_ledger",
+              "night_audit"
             ]
           },
           "action": {
@@ -16829,6 +17439,29 @@
               }
             ]
           },
+          "noShowPenalty": {
+            "default": "FIRST_NIGHT",
+            "description": "Denda no-show (ditagih night audit); tidak ikut aturan bebas batal",
+            "type": "string",
+            "enum": [
+              "NONE",
+              "FIRST_NIGHT",
+              "PERCENT",
+              "FULL"
+            ]
+          },
+          "noShowPercent": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "deposit": {
             "default": "NONE",
             "description": "Deposit yang diminta untuk menjamin reservasi",
@@ -16975,6 +17608,26 @@
             ]
           },
           "cancelPercent": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "noShowPenalty": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "FIRST_NIGHT",
+              "PERCENT",
+              "FULL"
+            ]
+          },
+          "noShowPercent": {
             "anyOf": [
               {
                 "type": "string",
@@ -18730,6 +19383,29 @@
           "roomTypeCode"
         ]
       },
+      "GroupCheckInRequest": {
+        "type": "object",
+        "properties": {
+          "reservationIds": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          "autoAssign": {
+            "default": true,
+            "description": "Kamar yang belum di-assign diisi otomatis dengan kamar siap tipe yang sama",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "reservationIds"
+        ]
+      },
       "CancelGroupRequest": {
         "type": "object",
         "properties": {
@@ -19062,6 +19738,21 @@
           "reason"
         ],
         "description": "Potongan nilai invoice. Dibatasi approval limit `ar.adjust`."
+      },
+      "RunNightAuditRequest": {
+        "type": "object",
+        "properties": {
+          "businessDate": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "example": "2026-12-24",
+            "description": "Wajib sama dengan business date aktif (mencegah audit ganda dari layar lama)"
+          }
+        },
+        "required": [
+          "businessDate"
+        ]
       },
       "InstallLicenseRequest": {
         "type": "object",
@@ -22560,6 +23251,21 @@
               "null"
             ]
           },
+          "noShowPenalty": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "FIRST_NIGHT",
+              "PERCENT",
+              "FULL"
+            ]
+          },
+          "noShowPercent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "deposit": {
             "type": "string",
             "enum": [
@@ -22650,6 +23356,8 @@
           "freeCancelDays",
           "cancelPenalty",
           "cancelPercent",
+          "noShowPenalty",
+          "noShowPercent",
           "deposit",
           "depositPercent",
           "sortOrder",
@@ -25525,6 +26233,298 @@
         ],
         "additionalProperties": false
       },
+      "GroupArrivals": {
+        "type": "object",
+        "properties": {
+          "businessDate": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "example": "2026-12-24"
+          },
+          "reservations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "number": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "TENTATIVE",
+                    "CONFIRMED",
+                    "GUARANTEED",
+                    "CHECKED_IN",
+                    "CHECKED_OUT",
+                    "CANCELLED",
+                    "NO_SHOW"
+                  ]
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "guest": {
+                  "type": "string"
+                },
+                "issue": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "GUEST_ID_REQUIRED"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Identitas pemesan wajib diisi sebelum check-in (setting)"
+                },
+                "rooms": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "lineNo": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "guestName": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "roomType": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "code": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "code"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "room": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "number": {
+                                "type": "string"
+                              },
+                              "hkStatus": {
+                                "type": "string",
+                                "enum": [
+                                  "VACANT_CLEAN",
+                                  "VACANT_DIRTY",
+                                  "OCCUPIED_CLEAN",
+                                  "OCCUPIED_DIRTY",
+                                  "INSPECTED",
+                                  "OUT_OF_ORDER",
+                                  "OUT_OF_SERVICE"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "number",
+                              "hkStatus"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "arrivalDate": {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                        "example": "2026-12-24"
+                      },
+                      "departureDate": {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                        "example": "2026-12-24"
+                      },
+                      "issue": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "ROOM_NOT_ASSIGNED",
+                              "ROOM_NOT_READY"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "lineNo",
+                      "guestName",
+                      "roomType",
+                      "room",
+                      "arrivalDate",
+                      "departureDate",
+                      "issue"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "number",
+                "status",
+                "version",
+                "guest",
+                "issue",
+                "rooms"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "freeRooms": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "description": "Kamar siap (VC/INS) dan kosong per roomTypeId, untuk auto-assign"
+          }
+        },
+        "required": [
+          "businessDate",
+          "reservations",
+          "freeRooms"
+        ],
+        "additionalProperties": false
+      },
+      "GroupCheckInResult": {
+        "type": "object",
+        "properties": {
+          "checkedIn": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Jumlah reservasi yang berhasil check-in"
+          },
+          "skipped": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "rooms": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Jumlah kamar yang check-in"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "reservationId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "number": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "ok": {
+                  "type": "boolean"
+                },
+                "rooms": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Nomor kamar yang check-in"
+                },
+                "pendingRooms": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Kamar reservasi ini yang belum bisa check-in (belum di-assign / belum siap)"
+                },
+                "code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "message": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "reservationId",
+                "number",
+                "ok",
+                "rooms",
+                "pendingRooms",
+                "code",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "checkedIn",
+          "skipped",
+          "rooms",
+          "results"
+        ],
+        "additionalProperties": false
+      },
       "ArAccount": {
         "type": "object",
         "properties": {
@@ -26695,6 +27695,1272 @@
         ],
         "additionalProperties": false
       },
+      "NightAuditPreview": {
+        "type": "object",
+        "properties": {
+          "businessDate": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "example": "2026-12-24"
+          },
+          "nextBusinessDate": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "example": "2026-12-24"
+          },
+          "lastNightAuditAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "canRun": {
+            "type": "boolean",
+            "description": "false bila ada pemeriksaan BLOCK"
+          },
+          "audit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NightAuditSummary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Audit business date ini yang pernah dicoba (gagal / sedang berjalan)"
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NightAuditCheck"
+            }
+          },
+          "counts": {
+            "type": "object",
+            "properties": {
+              "inHouse": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "roomChargesPending": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "noShowCandidates": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "dueOuts": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "openShifts": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "inHouse",
+              "roomChargesPending",
+              "noShowCandidates",
+              "dueOuts",
+              "openShifts"
+            ],
+            "additionalProperties": false
+          },
+          "settings": {
+            "type": "object",
+            "properties": {
+              "autoNoShow": {
+                "type": "boolean"
+              },
+              "requireCashierClosed": {
+                "type": "boolean"
+              },
+              "occupiedToDirty": {
+                "type": "boolean"
+              },
+              "highBalanceLimit": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "autoNoShow",
+              "requireCashierClosed",
+              "occupiedToDirty",
+              "highBalanceLimit"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "businessDate",
+          "nextBusinessDate",
+          "lastNightAuditAt",
+          "canRun",
+          "audit",
+          "checks",
+          "counts",
+          "settings"
+        ],
+        "additionalProperties": false
+      },
+      "NightAuditSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "businessDate": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "example": "2026-12-24"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "RUNNING",
+              "COMPLETED",
+              "FAILED"
+            ]
+          },
+          "attempts": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "steps": {
+            "$ref": "#/components/schemas/NightAuditSteps"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "code",
+                  "message"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "startedBy": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "fullName": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "fullName"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "completedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "businessDate",
+          "status",
+          "attempts",
+          "steps",
+          "error",
+          "startedAt",
+          "startedBy",
+          "completedAt"
+        ],
+        "additionalProperties": false
+      },
+      "NightAuditSteps": {
+        "type": "object",
+        "properties": {
+          "noShow": {
+            "type": "object",
+            "properties": {
+              "noShow": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "cancelled": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "partial": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "penaltyFolios": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "penalty": {
+                "type": "string",
+                "example": "1250000.00"
+              }
+            },
+            "required": [
+              "noShow",
+              "cancelled",
+              "partial",
+              "penaltyFolios",
+              "penalty"
+            ],
+            "additionalProperties": false
+          },
+          "roomCharges": {
+            "type": "object",
+            "properties": {
+              "posted": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "skipped": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "total": {
+                "type": "string",
+                "example": "1250000.00"
+              }
+            },
+            "required": [
+              "posted",
+              "skipped",
+              "total"
+            ],
+            "additionalProperties": false
+          },
+          "housekeeping": {
+            "type": "object",
+            "properties": {
+              "rooms": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "rooms"
+            ],
+            "additionalProperties": false
+          },
+          "reports": {
+            "type": "object",
+            "properties": {
+              "created": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "created"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false,
+        "description": "Hasil langkah yang sudah selesai"
+      },
+      "NightAuditCheck": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "AUDIT_RUNNING",
+              "OPEN_SHIFTS",
+              "DUE_OUTS",
+              "PERIOD_NOT_OPEN",
+              "PENDING_ARRIVALS",
+              "NO_SHOWS",
+              "ZERO_RATE",
+              "HIGH_BALANCE",
+              "NEXT_PERIOD_NOT_OPEN"
+            ]
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "BLOCK",
+              "WARN"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Id terkait (baris kamar, shift, reservasi, folio)"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "reservationId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "folioId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "reservationId",
+                "folioId"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Maksimal 50 baris"
+          }
+        },
+        "required": [
+          "code",
+          "severity",
+          "count",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "NightAudit": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "businessDate": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "example": "2026-12-24"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "RUNNING",
+              "COMPLETED",
+              "FAILED"
+            ]
+          },
+          "attempts": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "steps": {
+            "$ref": "#/components/schemas/NightAuditSteps"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "code",
+                  "message"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "startedBy": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "fullName": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "fullName"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "completedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reports": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "MANAGER_FLASH",
+                "OCCUPANCY",
+                "REVENUE",
+                "TRIAL_BALANCE",
+                "HIGH_BALANCE",
+                "RATE_VARIANCE",
+                "NO_SHOW_CANCEL"
+              ]
+            },
+            "description": "Laporan yang tersedia"
+          }
+        },
+        "required": [
+          "id",
+          "businessDate",
+          "status",
+          "attempts",
+          "steps",
+          "error",
+          "startedAt",
+          "startedBy",
+          "completedAt",
+          "reports"
+        ],
+        "additionalProperties": false
+      },
+      "NightAuditReport": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "MANAGER_FLASH",
+              "OCCUPANCY",
+              "REVENUE",
+              "TRIAL_BALANCE",
+              "HIGH_BALANCE",
+              "RATE_VARIANCE",
+              "NO_SHOW_CANCEL"
+            ]
+          },
+          "businessDate": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "example": "2026-12-24"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ManagerFlashReport"
+              },
+              {
+                "$ref": "#/components/schemas/OccupancyReport"
+              },
+              {
+                "$ref": "#/components/schemas/RevenueReport"
+              },
+              {
+                "$ref": "#/components/schemas/HighBalanceReport"
+              },
+              {
+                "$ref": "#/components/schemas/RateVarianceReport"
+              },
+              {
+                "$ref": "#/components/schemas/NoShowCancelReport"
+              },
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              }
+            ],
+            "description": "Isi sesuai `kind`; TRIAL_BALANCE memakai bentuk TrialBalance"
+          }
+        },
+        "required": [
+          "kind",
+          "businessDate",
+          "createdAt",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "ManagerFlashReport": {
+        "type": "object",
+        "properties": {
+          "today": {
+            "$ref": "#/components/schemas/FlashFigures"
+          },
+          "mtd": {
+            "$ref": "#/components/schemas/FlashFigures"
+          },
+          "ytd": {
+            "$ref": "#/components/schemas/FlashFigures"
+          },
+          "payments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "group": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "amount": {
+                  "type": "string",
+                  "example": "1250000.00"
+                }
+              },
+              "required": [
+                "code",
+                "group",
+                "count",
+                "amount"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "deposits": {
+            "type": "string",
+            "example": "1250000.00",
+            "description": "Deposit reservasi diterima hari ini"
+          },
+          "tomorrow": {
+            "type": "object",
+            "properties": {
+              "date": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                "example": "2026-12-24"
+              },
+              "arrivals": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "departures": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "roomsBooked": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "occupancy": {
+                "type": "string",
+                "description": "Persen, 2 desimal",
+                "example": "72.50"
+              }
+            },
+            "required": [
+              "date",
+              "arrivals",
+              "departures",
+              "roomsBooked",
+              "occupancy"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "today",
+          "mtd",
+          "ytd",
+          "payments",
+          "deposits",
+          "tomorrow"
+        ],
+        "additionalProperties": false
+      },
+      "FlashFigures": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "totalRooms": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "oooRooms": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "availableRooms": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "roomsSold": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "compRooms": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "occupancy": {
+            "type": "string",
+            "description": "Persen, 2 desimal",
+            "example": "72.50"
+          },
+          "roomRevenue": {
+            "type": "string",
+            "example": "1250000.00",
+            "description": "Semua tagihan grup ROOM (termasuk denda no-show / batal), sebelum pajak"
+          },
+          "roomChargeRevenue": {
+            "type": "string",
+            "example": "1250000.00",
+            "description": "Room charge per malam saja; dasar ADR dan RevPAR"
+          },
+          "otherRevenue": {
+            "type": "string",
+            "example": "1250000.00"
+          },
+          "totalRevenue": {
+            "type": "string",
+            "example": "1250000.00"
+          },
+          "serviceAndTax": {
+            "type": "string",
+            "example": "1250000.00"
+          },
+          "adr": {
+            "type": "string",
+            "example": "1250000.00"
+          },
+          "revpar": {
+            "type": "string",
+            "example": "1250000.00"
+          },
+          "adults": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "children": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "arrivals": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "departures": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "noShows": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "cancellations": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "payments": {
+            "type": "string",
+            "example": "1250000.00"
+          }
+        },
+        "required": [
+          "days",
+          "totalRooms",
+          "oooRooms",
+          "availableRooms",
+          "roomsSold",
+          "compRooms",
+          "occupancy",
+          "roomRevenue",
+          "roomChargeRevenue",
+          "otherRevenue",
+          "totalRevenue",
+          "serviceAndTax",
+          "adr",
+          "revpar",
+          "adults",
+          "children",
+          "arrivals",
+          "departures",
+          "noShows",
+          "cancellations",
+          "payments"
+        ],
+        "additionalProperties": false
+      },
+      "OccupancyReport": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "roomTypeId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "totalRooms": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "oooRooms": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "roomsSold": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "occupancy": {
+                  "type": "string",
+                  "description": "Persen, 2 desimal",
+                  "example": "72.50"
+                },
+                "revenue": {
+                  "type": "string",
+                  "example": "1250000.00"
+                },
+                "adr": {
+                  "type": "string",
+                  "example": "1250000.00"
+                },
+                "adults": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "children": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "roomTypeId",
+                "code",
+                "totalRooms",
+                "oooRooms",
+                "roomsSold",
+                "occupancy",
+                "revenue",
+                "adr",
+                "adults",
+                "children"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "additionalProperties": false
+      },
+      "RevenueReport": {
+        "type": "object",
+        "properties": {
+          "charges": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "group": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "base": {
+                  "type": "string",
+                  "example": "1250000.00"
+                },
+                "tax": {
+                  "type": "string",
+                  "example": "1250000.00"
+                },
+                "total": {
+                  "type": "string",
+                  "example": "1250000.00"
+                }
+              },
+              "required": [
+                "code",
+                "group",
+                "count",
+                "base",
+                "tax",
+                "total"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "payments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "group": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "amount": {
+                  "type": "string",
+                  "example": "1250000.00"
+                }
+              },
+              "required": [
+                "code",
+                "group",
+                "count",
+                "amount"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "totals": {
+            "type": "object",
+            "properties": {
+              "base": {
+                "type": "string",
+                "example": "1250000.00"
+              },
+              "tax": {
+                "type": "string",
+                "example": "1250000.00"
+              },
+              "total": {
+                "type": "string",
+                "example": "1250000.00"
+              },
+              "payments": {
+                "type": "string",
+                "example": "1250000.00"
+              }
+            },
+            "required": [
+              "base",
+              "tax",
+              "total",
+              "payments"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "charges",
+          "payments",
+          "totals"
+        ],
+        "additionalProperties": false
+      },
+      "HighBalanceReport": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "folioId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "number": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "room": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reservationId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "balance": {
+                  "type": "string",
+                  "example": "1250000.00"
+                },
+                "creditLimit": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "example": "1250000.00"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Limit akun city ledger perusahaan (bila ada)"
+                }
+              },
+              "required": [
+                "folioId",
+                "number",
+                "type",
+                "name",
+                "room",
+                "reservationId",
+                "balance",
+                "creditLimit"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "limit",
+          "rows"
+        ],
+        "additionalProperties": false
+      },
+      "RateVarianceReport": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "reservationId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "number": {
+                  "type": "string"
+                },
+                "room": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "guest": {
+                  "type": "string"
+                },
+                "ratePlan": {
+                  "type": "string"
+                },
+                "roomType": {
+                  "type": "string"
+                },
+                "rack": {
+                  "type": "string",
+                  "example": "1250000.00"
+                },
+                "actual": {
+                  "type": "string",
+                  "example": "1250000.00"
+                },
+                "variance": {
+                  "type": "string",
+                  "example": "1250000.00"
+                },
+                "variancePct": {
+                  "type": "string",
+                  "description": "Persen, 2 desimal",
+                  "example": "72.50"
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "OVERRIDE",
+                    "GROUP",
+                    "CHANGED"
+                  ],
+                  "description": "OVERRIDE = harga manual; GROUP = harga block grup; CHANGED = harga rate plan berubah setelah reservasi dibuat"
+                }
+              },
+              "required": [
+                "reservationId",
+                "number",
+                "room",
+                "guest",
+                "ratePlan",
+                "roomType",
+                "rack",
+                "actual",
+                "variance",
+                "variancePct",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "checked": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "rows",
+          "checked"
+        ],
+        "additionalProperties": false
+      },
+      "NoShowCancelReport": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "reservationId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "number": {
+                  "type": "string"
+                },
+                "guest": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "NO_SHOW",
+                    "CANCELLED",
+                    "PARTIAL_NO_SHOW"
+                  ]
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "NIGHT_AUDIT",
+                    "MANUAL"
+                  ]
+                },
+                "rooms": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "penalty": {
+                  "type": "string",
+                  "example": "1250000.00"
+                },
+                "deposits": {
+                  "type": "string",
+                  "example": "1250000.00"
+                },
+                "penaltyFolio": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "reservationId",
+                "number",
+                "guest",
+                "status",
+                "source",
+                "rooms",
+                "penalty",
+                "deposits",
+                "penaltyFolio",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "additionalProperties": false
+      },
       "LicenseStatus": {
         "type": "object",
         "properties": {
@@ -27102,7 +29368,8 @@
               "cashier_shift",
               "company",
               "group",
-              "city_ledger"
+              "city_ledger",
+              "night_audit"
             ]
           },
           "action": {

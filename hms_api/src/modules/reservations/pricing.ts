@@ -140,6 +140,10 @@ function policyAmount(kind: string, percent: Decimal | string | null, totals: St
 
 export const depositRequired = (plan: PolicySource, totals: StayTotals) => policyAmount(plan.deposit, plan.depositPercent, totals);
 
+/** Denda no-show: kebijakan no-show rate plan, tanpa pengecualian bebas batal. */
+export const noShowPenalty = (plan: { noShowPenalty: string; noShowPercent: Decimal | string | null }, totals: StayTotals) =>
+  policyAmount(plan.noShowPenalty, plan.noShowPercent, totals);
+
 /** Denda batal: gratis bila dibatalkan minimal `freeCancelDays` hari sebelum kedatangan (menurut business date). */
 export function cancellationPenalty(plan: PolicySource, totals: StayTotals, arrivalDate: string, businessDate: string): Decimal {
   const daysBefore = nightsBetween(businessDate, arrivalDate);

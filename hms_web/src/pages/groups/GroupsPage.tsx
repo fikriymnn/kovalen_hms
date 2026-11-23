@@ -2,7 +2,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { clsx } from 'clsx';
-import { ArrowLeft, FileUp, Plus, Search, Wallet } from 'lucide-react';
+import { ArrowLeft, FileUp, LogIn, Plus, Search, Wallet } from 'lucide-react';
 import { useMemo, useState, type ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap } from '../../api/client';
@@ -16,6 +16,7 @@ import { formatDate, ph, useBusinessDate, useRoomTypes } from '../../lib/queries
 import { addDays, dayLabel, money, nightsBetween, parseMoney, textOf, useRatePlans, useReservations } from '../../lib/reservations';
 import { ErrorBox, errText } from '../frontdesk/StayPage';
 import { StatusChip } from '../reservations/ReservationsPage';
+import { GroupCheckInDialog } from './GroupCheckInDialog';
 
 const th = 'border-b border-line px-3 py-2 font-medium';
 const td = 'border-b border-line-soft px-3';
@@ -236,7 +237,7 @@ function GroupFormDialog({ property, group, onClose, onSaved }: { property: Acce
 }
 
 // ---------- Detail ----------
-type DialogKind = 'edit' | 'import' | 'cancel' | null;
+type DialogKind = 'edit' | 'import' | 'cancel' | 'checkin' | null;
 
 export function GroupDetailPage() {
   const { t } = useTranslation();
@@ -244,6 +245,7 @@ export function GroupDetailPage() {
   const property = usePropertyFromRoute();
   const { id } = useParams({ strict: false }) as { id: string };
   const group = useGroup(property.id, id);
+  const businessDate = useBusinessDate(property.id);
   const [dialog, setDialog] = useState<DialogKind>(null);
   const toast = useToast();
   const invalidate = useInvalidateGroups();
@@ -270,6 +272,8 @@ export function GroupDetailPage() {
   if (!g) return <div className="p-6"><Spinner label={t('common.loading')} /></div>;
   const active = g.status !== 'CANCELLED';
   const canEdit = can(property, 'group:update') && active;
+  const bd = businessDate.data?.businessDate;
+  const canCheckIn = active && can(property, 'stay:create') && Boolean(bd) && bd! >= g.arrivalDate && bd! < g.departureDate && Boolean(g.reservations.CONFIRMED || g.reservations.GUARANTEED || g.reservations.TENTATIVE);
 
   return (
     <div className="flex flex-col gap-4 px-6 pt-5 pb-7">
@@ -288,11 +292,12 @@ export function GroupDetailPage() {
             {g.company && <> · {g.company.name}</>}
           </span>
         </div>
-        {canEdit && (
+        {(canEdit || canCheckIn) && (
           <div className="flex flex-wrap gap-2">
-            {g.status === 'TENTATIVE' && <Button disabled={definite.isPending} onClick={() => definite.mutate()}>{t('grp.detail.definite')}</Button>}
-            <Button onClick={() => setDialog('edit')}>{t('grp.detail.edit')}</Button>
-            <Button variant="danger" onClick={() => setDialog('cancel')}>{t('grp.detail.cancel')}</Button>
+            {canCheckIn && <Button variant="primary" onClick={() => setDialog('checkin')}><LogIn size={14} /> {t('grp.checkIn.open')}</Button>}
+            {canEdit && g.status === 'TENTATIVE' && <Button disabled={definite.isPending} onClick={() => definite.mutate()}>{t('grp.detail.definite')}</Button>}
+            {canEdit && <Button onClick={() => setDialog('edit')}>{t('grp.detail.edit')}</Button>}
+            {canEdit && <Button variant="danger" onClick={() => setDialog('cancel')}>{t('grp.detail.cancel')}</Button>}
           </div>
         )}
       </div>
@@ -338,6 +343,7 @@ export function GroupDetailPage() {
       {dialog === 'edit' && <GroupFormDialog property={property} group={g} onClose={() => setDialog(null)} onSaved={() => undefined} />}
       {dialog === 'import' && <RoomingImportDialog property={property} group={g} onClose={() => setDialog(null)} />}
       {dialog === 'cancel' && <CancelGroupDialog property={property} group={g} onClose={() => setDialog(null)} />}
+      {dialog === 'checkin' && <GroupCheckInDialog property={property} group={g} onClose={() => setDialog(null)} />}
     </div>
   );
 }

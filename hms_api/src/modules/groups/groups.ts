@@ -26,7 +26,9 @@ import { SETTINGS } from '../../core/settings/catalog.js';
 import { getSetting } from '../../core/settings/settings.service.js';
 import { addDays, fromDbDate, toDbDate } from '../../core/time/date.js';
 import type { Prisma } from '../../generated/prisma/client.js';
+import { resolveLanguage, translate, type Language } from '../../core/i18n/messages.js';
 import { folioBalance } from '../front-desk/ledger.js';
+import { StayService } from '../front-desk/stays.js';
 import { folioViewSchema } from '../front-desk/front-desk.schema.js';
 import { FolioService } from '../front-desk/folios.js';
 import { assertAvailability, bookedByNight, hasContract, groupHolds, heldByNight, lockRoomTypes, nightsBetween, roomCapacity } from '../reservations/pricing.js';
@@ -35,6 +37,9 @@ import { ReservationService } from '../reservations/reservations.service.js';
 import {
   cancelGroupSchema,
   createGroupSchema,
+  groupArrivalsSchema,
+  groupCheckInResultSchema,
+  groupCheckInSchema,
   groupListSchema,
   groupQuerySchema,
   groupViewSchema,
@@ -64,15 +69,19 @@ const audit = (tx: Tx, actor: ActorInfo, action: string, entityId: string, after
     ...(actor.ip ? { ip: actor.ip } : {}),
   });
 
+const READY = new Set(['VACANT_CLEAN', 'INSPECTED']);
+
 const SOURCE_BY_COMPANY: Record<string, 'CORPORATE' | 'TRAVEL_AGENT' | 'OTHER'> = { CORPORATE: 'CORPORATE', GOVERNMENT: 'CORPORATE', TRAVEL_AGENT: 'TRAVEL_AGENT', OTHER: 'OTHER' };
 
 export class GroupService {
   private readonly reservations: ReservationService;
   private readonly folios: FolioService;
+  private readonly stays: StayService;
 
   constructor(private readonly db: Db) {
     this.reservations = new ReservationService(db);
     this.folios = new FolioService(db);
+    this.stays = new StayService(db);
   }
 
   private bd(propertyId: string) {
@@ -458,6 +467,117 @@ export class GroupService {
     return { group: await this.view(propertyId, id), reservationIds: open.map((r) => r.id) };
   }
 
+  // ---------- Check-in grup ----------
+  /** Kamar grup yang bisa check-in hari ini (belum check-in, kedatangan s/d business date). */
+  private async arrivalLines(propertyId: string, groupId: string, bd: string) {
+    const d = toDbDate(bd);
+    return this.db.reservationRoom.findMany({
+      where: { propertyId, reservation: { groupId }, status: { in: [...OPEN_STATUSES] }, arrivalDate: { lte: d }, departureDate: { gt: d } },
+      include: {
+        roomType: { select: { id: true, code: true } },
+        room: { select: { id: true, number: true, hkStatus: true } },
+        reservation: { select: { id: true, number: true, status: true, version: true, guest: { select: { fullName: true, idNumber: true } } } },
+      },
+      orderBy: [{ reservation: { number: 'asc' } }, { lineNo: 'asc' }],
+    });
+  }
+
+  /** Kamar siap dan tidak terpakai pada [arrival, departure) untuk tipe ini. */
+  private async freeRoom(propertyId: string, roomTypeId: string, arrival: Date, departure: Date, exclude: string[]) {
+    const rows = await this.db.$queryRaw<{ id: string }[]>`
+      SELECT r.id FROM rooms r
+       WHERE r.property_id = ${propertyId}::uuid AND r.room_type_id = ${roomTypeId}::uuid AND r.is_active
+         AND r.hk_status IN ('VACANT_CLEAN', 'INSPECTED') AND NOT (r.id = ANY(${exclude}::uuid[]))
+         AND NOT EXISTS (
+           SELECT 1 FROM reservation_rooms rr
+            WHERE rr.room_id = r.id AND rr.status IN ('TENTATIVE', 'CONFIRMED', 'GUARANTEED', 'CHECKED_IN')
+              AND rr.arrival_date < ${departure}::date AND rr.departure_date > ${arrival}::date)
+       ORDER BY length(r.number), r.number
+       LIMIT 1`;
+    return rows[0]?.id ?? null;
+  }
+
+  async arrivals(propertyId: string, id: string): Promise<z.infer<typeof groupArrivalsSchema>> {
+    await this.current(propertyId, id);
+    const bd = await this.bd(propertyId);
+    const lines = await this.arrivalLines(propertyId, id, bd);
+    const requireId = await getSetting(this.db, propertyId, SETTINGS.requireGuestIdOnCheckIn);
+    const out = new Map<string, z.infer<typeof groupArrivalsSchema>['reservations'][number]>();
+    for (const l of lines) {
+      const r = l.reservation;
+      if (!out.has(r.id)) {
+        out.set(r.id, { id: r.id, number: r.number, status: r.status, version: r.version, guest: r.guest.fullName, issue: requireId && !r.guest.idNumber ? 'GUEST_ID_REQUIRED' : null, rooms: [] });
+      }
+      out.get(r.id)!.rooms.push({
+        id: l.id,
+        lineNo: l.lineNo,
+        guestName: l.guestName,
+        roomType: l.roomType,
+        room: l.room,
+        arrivalDate: fromDbDate(l.arrivalDate),
+        departureDate: fromDbDate(l.departureDate),
+        issue: !l.room ? 'ROOM_NOT_ASSIGNED' : READY.has(l.room.hkStatus) ? null : 'ROOM_NOT_READY',
+      });
+    }
+    const typeIds = [...new Set(lines.map((l) => l.roomTypeId))];
+    const d = toDbDate(bd);
+    const free = typeIds.length
+      ? await this.db.$queryRaw<{ room_type_id: string; n: number }[]>`
+          SELECT r.room_type_id, count(*)::int AS n FROM rooms r
+           WHERE r.property_id = ${propertyId}::uuid AND r.room_type_id = ANY(${typeIds}::uuid[]) AND r.is_active
+             AND r.hk_status IN ('VACANT_CLEAN', 'INSPECTED')
+             AND NOT EXISTS (
+               SELECT 1 FROM reservation_rooms rr
+                WHERE rr.room_id = r.id AND rr.status IN ('TENTATIVE', 'CONFIRMED', 'GUARANTEED', 'CHECKED_IN')
+                  AND rr.arrival_date <= ${d}::date AND rr.departure_date > ${d}::date)
+           GROUP BY r.room_type_id`
+      : [];
+    return { businessDate: bd, reservations: [...out.values()], freeRooms: Object.fromEntries(typeIds.map((t) => [t, free.find((f) => f.room_type_id === t)?.n ?? 0])) };
+  }
+
+  /**
+   * Check-in banyak reservasi grup sekaligus. Tiap reservasi diproses di transaksinya sendiri;
+   * yang gagal (identitas, kamar belum siap, …) dilewati dengan alasannya. Kamar yang belum siap dalam
+   * reservasi yang sama tidak menghalangi kamar lain yang sudah siap.
+   */
+  async checkInMany(actor: ActorInfo, id: string, body: z.infer<typeof groupCheckInSchema>, language: Language): Promise<z.infer<typeof groupCheckInResultSchema> & { roomIds: string[] }> {
+    const { propertyId } = actor.property;
+    const g = await this.current(propertyId, id);
+    this.assertActive(g);
+    const bd = await this.bd(propertyId);
+    const results: z.infer<typeof groupCheckInResultSchema>['results'] = [];
+    const roomIds: string[] = [];
+    for (const reservationId of [...new Set(body.reservationIds)]) {
+      let number: string | null = null;
+      try {
+        let lines = (await this.arrivalLines(propertyId, id, bd)).filter((l) => l.reservationId === reservationId);
+        if (!lines.length) throw new AppError(409, 'GROUP_NO_ARRIVALS');
+        number = lines[0]!.reservation.number;
+        let version = lines[0]!.reservation.version;
+        if (body.autoAssign) {
+          const taken: string[] = [];
+          for (const l of lines.filter((x) => !x.roomId)) {
+            const roomId = await this.freeRoom(propertyId, l.roomTypeId, l.arrivalDate, l.departureDate, taken);
+            if (!roomId) continue;
+            version = (await this.reservations.assignRoom(actor, reservationId, l.id, { version, roomId })).version;
+            taken.push(roomId);
+          }
+          lines = (await this.arrivalLines(propertyId, id, bd)).filter((l) => l.reservationId === reservationId);
+        }
+        const ready = lines.filter((l) => l.room && READY.has(l.room.hkStatus));
+        if (!ready.length) throw new AppError(409, lines.some((l) => !l.room) ? 'ROOM_NOT_ASSIGNED' : 'ROOM_NOT_READY', undefined, undefined, { room: lines[0]?.room?.number ?? '', status: lines[0]?.room?.hkStatus ?? '' });
+        const r = await this.stays.checkIn(actor, reservationId, { version, lineIds: ready.map((l) => l.id) });
+        roomIds.push(...r.roomIds);
+        results.push({ reservationId, number, ok: true, rooms: ready.map((l) => l.room!.number), pendingRooms: lines.length - ready.length, code: null, message: null });
+      } catch (e) {
+        if (!(e instanceof AppError) || e.status >= 500) throw e;
+        results.push({ reservationId, number, ok: false, rooms: [], pendingRooms: 0, code: e.code, message: translate(e.code, language, e.params) ?? e.message });
+      }
+    }
+    const ok = results.filter((r) => r.ok);
+    return { checkedIn: ok.length, skipped: results.length - ok.length, rooms: ok.reduce((s, r) => s + r.rooms.length, 0), results, roomIds };
+  }
+
   // ---------- Baca ----------
   private readonly include = {
     company: { select: { id: true, code: true, name: true } },
@@ -591,6 +711,18 @@ export function groupRoutes(db: Db, tokens: TokenService, access: AccessService)
     queueEvent(res, { type: 'folio.updated', propertyId: propertyOf(req).propertyId, feature: 'folio', payload: { id: f.id, reservationId: null } });
     res.status(201).json(f);
   });
+  router.get('/:id/arrivals', requirePermission('group', 'read'), requirePermission('stay', 'read'), async (req, res) => {
+    res.json(await service.arrivals(propertyOf(req).propertyId, id(req)));
+  });
+  router.post('/:id/check-in', requirePermission('stay', 'create'), async (req, res) => {
+    const { roomIds, ...result } = await service.checkInMany(actorInfo(req), id(req), groupCheckInSchema.parse(req.body), resolveLanguage(req.headers['accept-language']));
+    const propertyId = propertyOf(req).propertyId;
+    queueEvent(res, { type: 'group.updated', propertyId, feature: 'group', payload: { id: id(req) } });
+    reservationsChanged(res, req, result.results.filter((r) => r.ok).map((r) => r.reservationId));
+    if (result.checkedIn) queueEvent(res, { type: 'stay.updated', propertyId, feature: 'stay', payload: { groupId: id(req) } });
+    for (const roomId of roomIds) queueEvent(res, { type: 'room.updated', propertyId, feature: 'room', payload: { id: roomId } });
+    res.json(result);
+  });
   router.post('/:id/cancel', requirePermission('group', 'update'), async (req, res) => {
     const r = await service.cancel(actorInfo(req), id(req), cancelGroupSchema.parse(req.body), can(req, 'group', 'approve'));
     emit(res, req, r.group);
@@ -669,6 +801,27 @@ export const groupPaths: ZodOpenApiPathsObject = {
       description: 'Satu master folio per grup; tagihan bersama diposting lewat endpoint folio biasa. Butuh izin `group:update` dan `folio:create`.',
       requestParams: withId,
       responses: { '201': { description: 'Folio', content: jsonContent(folioViewSchema) }, ...protectedErrors, '409': errorResponse('MASTER_FOLIO_EXISTS, GROUP_CANCELLED') },
+    },
+  },
+  '/api/v1/groups/{id}/arrivals': {
+    get: {
+      tags,
+      summary: 'Kedatangan grup hari ini (untuk check-in sekaligus)',
+      description: 'Kamar reservasi grup yang belum check-in dengan kedatangan s/d business date, beserta kendalanya. Butuh izin `group:read` dan `stay:read`.',
+      requestParams: withId,
+      responses: { '200': { description: 'Kedatangan', content: jsonContent(groupArrivalsSchema) }, ...protectedErrors, '404': errorResponse('NOT_FOUND') },
+    },
+  },
+  '/api/v1/groups/{id}/check-in': {
+    post: {
+      tags,
+      summary: 'Check-in grup sekaligus',
+      description:
+        'Tiap reservasi diproses terpisah: yang gagal (identitas wajib, kamar belum siap, versi berubah) dilewati dengan alasannya, yang lain tetap check-in. ' +
+        'Dengan `autoAssign`, kamar yang belum di-assign diisi kamar siap (VC/INS) tipe yang sama. Routing ke master folio dibuat seperti check-in biasa. Butuh izin `stay:create`.',
+      requestParams: withId,
+      requestBody: { content: jsonContent(groupCheckInSchema) },
+      responses: { '200': { description: 'Hasil per reservasi', content: jsonContent(groupCheckInResultSchema) }, ...protectedErrors, '409': errorResponse('GROUP_CANCELLED') },
     },
   },
   '/api/v1/groups/{id}/cancel': {

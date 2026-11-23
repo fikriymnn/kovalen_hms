@@ -107,6 +107,14 @@ export const SETTINGS = {
     schema: z.boolean(),
     default: true,
   }),
+  highBalanceLimit: def({
+    key: 'nightAudit.highBalanceLimit',
+    group: 'nightAudit',
+    label: { id: 'Batas saldo tinggi folio in-house', en: 'In-house folio high balance limit' },
+    description: { id: 'Folio dengan saldo di atas nilai ini masuk laporan High Balance (0 = tidak dicek)', en: 'Folios above this balance appear on the High Balance report (0 = off)' },
+    schema: z.number().int().min(0).max(1_000_000_000),
+    default: 5_000_000,
+  }),
   occupiedToDirty: def({
     key: 'housekeeping.occupiedToDirtyOnNightAudit',
     group: 'housekeeping',

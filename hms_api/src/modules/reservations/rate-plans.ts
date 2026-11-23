@@ -35,11 +35,12 @@ const MAX_CALENDAR_DAYS = 400;
 type PriceRow = { roomTypeId: string; weekdayAmount: unknown; weekendAmount: unknown; extraAdultAmount: unknown; extraChildAmount: unknown };
 
 function presentPlan(row: CrudRow) {
-  const r = row as CrudRow & { prices: PriceRow[]; cancelPercent: unknown; depositPercent: unknown };
+  const r = row as CrudRow & { prices: PriceRow[]; cancelPercent: unknown; noShowPercent: unknown; depositPercent: unknown };
   const dec = (v: unknown) => (v === null || v === undefined ? null : String(v));
   return {
     ...r,
     cancelPercent: dec(r.cancelPercent),
+    noShowPercent: dec(r.noShowPercent),
     depositPercent: dec(r.depositPercent),
     prices: r.prices.map((p) => ({
       roomTypeId: p.roomTypeId,
@@ -76,6 +77,9 @@ export const ratePlanResource: CrudResource<any, any, any> = {
     const merged = { ...current, ...data } as Record<string, unknown>;
     if ((merged.cancelPenalty === 'PERCENT' && !merged.cancelPercent) || (merged.deposit === 'PERCENT' && !merged.depositPercent)) {
       throw new AppError(400, 'VALIDATION_FAILED', undefined, [{ path: 'cancelPercent', message: 'Persen wajib diisi bila kebijakan PERCENT' }]);
+    }
+    if (merged.noShowPenalty === 'PERCENT' && !merged.noShowPercent) {
+      throw new AppError(400, 'VALIDATION_FAILED', undefined, [{ path: 'noShowPercent', message: 'Persen wajib diisi bila kebijakan PERCENT' }]);
     }
   },
 };

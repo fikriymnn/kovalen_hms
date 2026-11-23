@@ -157,3 +157,61 @@ export const groupViewSchema = groupSummarySchema
     reservations: z.partialRecord(z.enum(RESERVATION_STATUSES), z.number().int()).meta({ description: 'Jumlah reservasi grup per status' }),
   })
   .meta({ id: 'Group' });
+
+// ---------- Check-in grup sekaligus ----------
+const HK = ['VACANT_CLEAN', 'VACANT_DIRTY', 'OCCUPIED_CLEAN', 'OCCUPIED_DIRTY', 'INSPECTED', 'OUT_OF_ORDER', 'OUT_OF_SERVICE'] as const;
+
+export const groupArrivalsSchema = z
+  .object({
+    businessDate: ymd,
+    reservations: z.array(
+      z.object({
+        id: z.uuid(),
+        number: z.string(),
+        status: z.enum(RESERVATION_STATUSES),
+        version: z.number().int(),
+        guest: z.string(),
+        issue: z.enum(['GUEST_ID_REQUIRED']).nullable().meta({ description: 'Identitas pemesan wajib diisi sebelum check-in (setting)' }),
+        rooms: z.array(
+          z.object({
+            id: z.uuid(),
+            lineNo: z.number().int(),
+            guestName: z.string().nullable(),
+            roomType: z.object({ id: z.uuid(), code: z.string() }),
+            room: z.object({ id: z.uuid(), number: z.string(), hkStatus: z.enum(HK) }).nullable(),
+            arrivalDate: ymd,
+            departureDate: ymd,
+            issue: z.enum(['ROOM_NOT_ASSIGNED', 'ROOM_NOT_READY']).nullable(),
+          }),
+        ),
+      }),
+    ),
+    freeRooms: z.record(z.string(), z.number().int()).meta({ description: 'Kamar siap (VC/INS) dan kosong per roomTypeId, untuk auto-assign' }),
+  })
+  .meta({ id: 'GroupArrivals' });
+
+export const groupCheckInSchema = z
+  .object({
+    reservationIds: z.array(z.uuid()).min(1).max(MAX_ROOMING_ROWS),
+    autoAssign: z.boolean().default(true).meta({ description: 'Kamar yang belum di-assign diisi otomatis dengan kamar siap tipe yang sama' }),
+  })
+  .meta({ id: 'GroupCheckInRequest' });
+
+export const groupCheckInResultSchema = z
+  .object({
+    checkedIn: z.number().int().meta({ description: 'Jumlah reservasi yang berhasil check-in' }),
+    skipped: z.number().int(),
+    rooms: z.number().int().meta({ description: 'Jumlah kamar yang check-in' }),
+    results: z.array(
+      z.object({
+        reservationId: z.uuid(),
+        number: z.string().nullable(),
+        ok: z.boolean(),
+        rooms: z.array(z.string()).meta({ description: 'Nomor kamar yang check-in' }),
+        pendingRooms: z.number().int().meta({ description: 'Kamar reservasi ini yang belum bisa check-in (belum di-assign / belum siap)' }),
+        code: z.string().nullable(),
+        message: z.string().nullable(),
+      }),
+    ),
+  })
+  .meta({ id: 'GroupCheckInResult' });

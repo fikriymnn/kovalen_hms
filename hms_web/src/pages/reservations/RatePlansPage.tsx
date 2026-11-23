@@ -130,6 +130,8 @@ function GeneralForm({ property, plan, canEdit, onSaved }: { property: Accessibl
     freeCancelDays: plan?.freeCancelDays === null || plan?.freeCancelDays === undefined ? (plan ? '' : '1') : String(plan.freeCancelDays),
     cancelPenalty: plan?.cancelPenalty ?? ('FIRST_NIGHT' as Policy),
     cancelPercent: plan?.cancelPercent ? String(Number(plan.cancelPercent)) : '',
+    noShowPenalty: plan?.noShowPenalty ?? ('FIRST_NIGHT' as Policy),
+    noShowPercent: plan?.noShowPercent ? String(Number(plan.noShowPercent)) : '',
     deposit: plan?.deposit ?? ('NONE' as Policy),
     depositPercent: plan?.depositPercent ? String(Number(plan.depositPercent)) : '',
     isActive: plan?.isActive ?? true,
@@ -150,6 +152,8 @@ function GeneralForm({ property, plan, canEdit, onSaved }: { property: Accessibl
         freeCancelDays: v.freeCancelDays.trim() === '' ? null : Number(v.freeCancelDays),
         cancelPenalty: v.cancelPenalty,
         cancelPercent: v.cancelPenalty === 'PERCENT' ? v.cancelPercent : null,
+        noShowPenalty: v.noShowPenalty,
+        noShowPercent: v.noShowPenalty === 'PERCENT' ? v.noShowPercent : null,
         deposit: v.deposit,
         depositPercent: v.deposit === 'PERCENT' ? v.depositPercent : null,
         sortOrder: plan?.sortOrder ?? 0,
@@ -219,6 +223,16 @@ function GeneralForm({ property, plan, canEdit, onSaved }: { property: Accessibl
         {v.cancelPenalty === 'PERCENT' && (
           <Field label={`${t('rates.percent')} (%)`} htmlFor="rp-pen-pct">
             <Input id="rp-pen-pct" disabled={ro} inputMode="decimal" className="num" value={v.cancelPercent} onChange={(e) => set({ cancelPercent: e.target.value })} />
+          </Field>
+        )}
+        <Field label={t('rates.noShowPenalty')} htmlFor="rp-ns" hint={t('rates.noShowHint')}>
+          <Select id="rp-ns" disabled={ro} value={v.noShowPenalty} onChange={(e) => set({ noShowPenalty: e.target.value as Policy })}>
+            {POLICIES.map((p) => <option key={p} value={p}>{t(`rates.policy.${p}`)}</option>)}
+          </Select>
+        </Field>
+        {v.noShowPenalty === 'PERCENT' && (
+          <Field label={`${t('rates.percent')} no-show (%)`} htmlFor="rp-ns-pct">
+            <Input id="rp-ns-pct" disabled={ro} inputMode="decimal" className="num" value={v.noShowPercent} onChange={(e) => set({ noShowPercent: e.target.value })} />
           </Field>
         )}
       </fieldset>

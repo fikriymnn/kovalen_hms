@@ -110,7 +110,7 @@ function Shell({ property, children }: { property: AccessibleProperty; children:
     <div className="flex min-h-screen flex-col">
       {banner}
       <div className="flex flex-1 flex-wrap">
-        <nav aria-label="Menu utama" className="flex max-w-[240px] min-w-[210px] flex-[1_1_220px] flex-col gap-0.5 border-r border-side-line bg-side px-2.5 py-4">
+        <nav aria-label="Menu utama" className="flex max-w-[240px] print:hidden min-w-[210px] flex-[1_1_220px] flex-col gap-0.5 border-r border-side-line bg-side px-2.5 py-4">
           <div className="flex items-center gap-2.5 px-2 pb-4">
             <Logo size={26} />
             <span className="text-sm font-semibold text-side-strong">{t('app.name')}</span>
@@ -131,7 +131,7 @@ function Shell({ property, children }: { property: AccessibleProperty; children:
 
           <NavSection label={t('nav.operations')} />
           <NavItem code={property.code} disabled badge={soon}>{t('nav.housekeeping')}</NavItem>
-          <NavItem code={property.code} disabled badge={soon}>{t('nav.nightAudit')}</NavItem>
+          {can(property, 'night_audit:read') ? <NavItem to="/h/$code/night-audit" code={property.code}>{t('nav.nightAudit')}</NavItem> : <NavItem code={property.code} disabled badge={soon}>{t('nav.nightAudit')}</NavItem>}
 
           <NavSection label={t('nav.backOffice')} />
           <NavItem code={property.code} disabled badge={soon}>{t('nav.accounting')}</NavItem>
@@ -151,7 +151,7 @@ function Shell({ property, children }: { property: AccessibleProperty; children:
         </nav>
 
         <div className="flex min-w-0 flex-[999_1_600px] flex-col">
-          <header className="flex min-h-[52px] flex-wrap items-center gap-3.5 border-b border-line bg-surface px-6">
+          <header className="flex min-h-[52px] print:hidden flex-wrap items-center gap-3.5 border-b border-line bg-surface px-6">
             <label className="flex h-[34px] max-w-[440px] flex-[1_1_280px] items-center gap-2 rounded border border-control px-2.5 text-muted">
               <Search size={14} aria-hidden="true" />
               <input ref={searchRef} aria-label={t('header.searchPlaceholder')} placeholder={t('header.searchPlaceholder')} className="min-w-0 flex-1 border-0 bg-transparent text-fg outline-0" />

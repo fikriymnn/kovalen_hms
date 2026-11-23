@@ -118,14 +118,16 @@ const ratePlanShape = {
   }),
   cancelPenalty: z.enum(POLICY_AMOUNTS).default('FIRST_NIGHT'),
   cancelPercent: percent.nullable().default(null),
+  noShowPenalty: z.enum(POLICY_AMOUNTS).default('FIRST_NIGHT').meta({ description: 'Denda no-show (ditagih night audit); tidak ikut aturan bebas batal' }),
+  noShowPercent: percent.nullable().default(null),
   deposit: z.enum(POLICY_AMOUNTS).default('NONE').meta({ description: 'Deposit yang diminta untuk menjamin reservasi' }),
   depositPercent: percent.nullable().default(null),
   sortOrder: z.number().int().min(0).max(999).default(0),
   restricted: z.boolean().default(false).meta({ description: 'Rate kontrak: hanya untuk perusahaan yang punya kontrak (lihat /companies/{id}/rate-plans)' }),
 };
 
-const policyRefine = (v: { cancelPenalty?: string; cancelPercent?: string | null; deposit?: string; depositPercent?: string | null }) =>
-  (v.cancelPenalty !== 'PERCENT' || Boolean(v.cancelPercent)) && (v.deposit !== 'PERCENT' || Boolean(v.depositPercent));
+const policyRefine = (v: { cancelPenalty?: string; cancelPercent?: string | null; noShowPenalty?: string; noShowPercent?: string | null; deposit?: string; depositPercent?: string | null }) =>
+  (v.cancelPenalty !== 'PERCENT' || Boolean(v.cancelPercent)) && (v.noShowPenalty !== 'PERCENT' || Boolean(v.noShowPercent)) && (v.deposit !== 'PERCENT' || Boolean(v.depositPercent));
 
 export const createRatePlanSchema = z
   .object(ratePlanShape)
@@ -140,6 +142,8 @@ export const updateRatePlanSchema = updateOf(
     freeCancelDays: z.number().int().min(0).max(365).nullable(),
     cancelPenalty: z.enum(POLICY_AMOUNTS),
     cancelPercent: percent.nullable(),
+    noShowPenalty: z.enum(POLICY_AMOUNTS),
+    noShowPercent: percent.nullable(),
     deposit: z.enum(POLICY_AMOUNTS),
     depositPercent: percent.nullable(),
     sortOrder: z.number().int().min(0).max(999),
@@ -199,6 +203,8 @@ export const ratePlanViewSchema = z
     freeCancelDays: z.number().int().nullable(),
     cancelPenalty: z.enum(POLICY_AMOUNTS),
     cancelPercent: z.string().nullable(),
+    noShowPenalty: z.enum(POLICY_AMOUNTS),
+    noShowPercent: z.string().nullable(),
     deposit: z.enum(POLICY_AMOUNTS),
     depositPercent: z.string().nullable(),
     sortOrder: z.number().int(),

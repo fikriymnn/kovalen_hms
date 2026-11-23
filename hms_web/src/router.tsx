@@ -23,6 +23,8 @@ import { FolioPage } from './pages/frontdesk/FolioPage';
 import { CompaniesPage } from './pages/companies/CompaniesPage';
 import { AgingPage, CityLedgerAccountPage, CityLedgerPage } from './pages/cityledger/CityLedgerPage';
 import { GroupDetailPage, GroupsPage } from './pages/groups/GroupsPage';
+import { NightAuditPage } from './pages/nightaudit/NightAuditPage';
+import { NightAuditReportPage } from './pages/nightaudit/NightAuditReportPage';
 
 function Loading() {
   const { t } = useTranslation();
@@ -100,6 +102,8 @@ const companiesRoute = createRoute({ getParentRoute: () => propertyRoute, path: 
 const cityLedgerRoute = createRoute({ getParentRoute: () => propertyRoute, path: '/city-ledger', component: CityLedgerPage });
 const agingRoute = createRoute({ getParentRoute: () => propertyRoute, path: '/city-ledger/aging', component: AgingPage });
 const cityLedgerAccountRoute = createRoute({ getParentRoute: () => propertyRoute, path: '/city-ledger/$id', component: CityLedgerAccountPage });
+const nightAuditRoute = createRoute({ getParentRoute: () => propertyRoute, path: '/night-audit', component: NightAuditPage });
+const nightAuditReportRoute = createRoute({ getParentRoute: () => propertyRoute, path: '/night-audit/$date', component: NightAuditReportPage });
 
 const routeTree = rootRoute.addChildren([
   loginRoute,
@@ -127,6 +131,8 @@ const routeTree = rootRoute.addChildren([
     cityLedgerRoute,
     agingRoute,
     cityLedgerAccountRoute,
+    nightAuditRoute,
+    nightAuditReportRoute,
   ]),
 ]);
 

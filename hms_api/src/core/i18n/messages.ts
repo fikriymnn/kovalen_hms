@@ -153,6 +153,10 @@ const id: Catalog = {
   BILLING_COMPANY_REQUIRED: 'Tagihan ke perusahaan wajib memilih perusahaan',
   PENALTY_NONE: 'Reservasi ini tidak punya denda untuk ditagih',
   PENALTY_FOLIO_EXISTS: 'Denda reservasi ini sudah ditagih di folio lain',
+  NIGHT_AUDIT_RUNNING: 'Night audit {date} sedang berjalan',
+  NIGHT_AUDIT_DATE_MISMATCH: 'Business date sekarang {current}, bukan {date}. Muat ulang halaman',
+  NIGHT_AUDIT_BLOCKED: 'Night audit belum bisa dijalankan: {count} hal harus diselesaikan dulu',
+  GROUP_NO_ARRIVALS: 'Tidak ada reservasi grup yang bisa check-in hari ini',
 };
 
 const en: Catalog = {
@@ -300,6 +304,10 @@ const en: Catalog = {
   BILLING_COMPANY_REQUIRED: 'Company billing requires a company',
   PENALTY_NONE: 'This reservation has no penalty to bill',
   PENALTY_FOLIO_EXISTS: 'The penalty for this reservation has already been billed',
+  NIGHT_AUDIT_RUNNING: 'Night audit for {date} is already running',
+  NIGHT_AUDIT_DATE_MISMATCH: 'The business date is now {current}, not {date}. Reload the page',
+  NIGHT_AUDIT_BLOCKED: 'Night audit cannot run yet: {count} item(s) must be resolved first',
+  GROUP_NO_ARRIVALS: 'No group reservations can be checked in today',
 };
 
 const catalogs: Record<Language, Catalog> = { id, en };

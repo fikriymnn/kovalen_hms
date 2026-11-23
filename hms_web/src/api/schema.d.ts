@@ -10806,6 +10806,170 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/groups/{id}/arrivals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kedatangan grup hari ini (untuk check-in sekaligus)
+         * @description Kamar reservasi grup yang belum check-in dengan kedatangan s/d business date, beserta kendalanya. Butuh izin `group:read` dan `stay:read`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Kedatangan */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["GroupArrivals"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description NOT_FOUND */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/groups/{id}/check-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check-in grup sekaligus
+         * @description Tiap reservasi diproses terpisah: yang gagal (identitas wajib, kamar belum siap, versi berubah) dilewati dengan alasannya, yang lain tetap check-in. Dengan `autoAssign`, kamar yang belum di-assign diisi kamar siap (VC/INS) tipe yang sama. Routing ke master folio dibuat seperti check-in biasa. Butuh izin `stay:create`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["GroupCheckInRequest"];
+                };
+            };
+            responses: {
+                /** @description Hasil per reservasi */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["GroupCheckInResult"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description GROUP_CANCELLED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/groups/{id}/cancel": {
         parameters: {
             query?: never;
@@ -11936,6 +12100,385 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/night-audit/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Checklist sebelum night audit
+         * @description BLOCK harus diselesaikan dulu: audit lain sedang berjalan, shift kasir terbuka (setting `nightAudit.requireCashierShiftsClosed`), tamu yang seharusnya check-out, periode fiskal tidak OPEN, kedatangan tertunda bila no-show otomatis dimatikan. WARN hanya informasi. Butuh izin `night_audit:read`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Checklist */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NightAuditPreview"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/night-audit/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Jalankan night audit (tutup hari)
+         * @description Urutan: no-show (TENTATIVE dibatalkan tanpa denda; CONFIRMED/GUARANTEED menjadi NO_SHOW dengan denda no-show rate plan dan folio denda otomatis), room charge malam ini (routing berlaku), kamar terisi menjadi kotor, snapshot laporan, lalu business date maju satu hari. Audit yang gagal bisa dijalankan lagi dan melanjutkan dari langkah yang belum selesai. Butuh izin `night_audit:create`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["RunNightAuditRequest"];
+                };
+            };
+            responses: {
+                /** @description Night audit */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NightAudit"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description NIGHT_AUDIT_BLOCKED (details.checks), NIGHT_AUDIT_RUNNING, NIGHT_AUDIT_DATE_MISMATCH, TRANSACTION_CODE_INVALID */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/night-audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Riwayat night audit */
+        get: {
+            parameters: {
+                query?: {
+                    limit?: number;
+                    /** @description Ambil audit sebelum tanggal ini (halaman berikutnya) */
+                    before?: string;
+                };
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Riwayat (terbaru dulu) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NightAuditSummary"][];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/night-audit/{date}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detail night audit satu business date */
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    date: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Night audit */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NightAudit"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description NOT_FOUND */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/night-audit/{date}/reports/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Snapshot laporan night audit
+         * @description Manager Flash, Occupancy, Revenue per kode, Trial Balance harian, High Balance, Rate Variance, No-show & pembatalan. Isi tidak berubah setelah audit selesai.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    date: string;
+                    kind: "MANAGER_FLASH" | "OCCUPANCY" | "REVENUE" | "TRIAL_BALANCE" | "HIGH_BALANCE" | "RATE_VARIANCE" | "NO_SHOW_CANCEL";
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Laporan */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NightAuditReport"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description NOT_FOUND */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/license/status": {
         parameters: {
             query?: never;
@@ -12234,7 +12777,7 @@ export interface components {
          */
         Permission: {
             /** @enum {string} */
-            feature: "organization" | "property" | "building" | "floor" | "room_type" | "room" | "department" | "cost_center" | "user" | "role" | "device" | "setting" | "audit_log" | "business_date" | "license" | "fiscal_period" | "account" | "journal" | "transaction_code" | "posting_rule" | "tax" | "guest" | "rate_plan" | "reservation" | "stay" | "folio" | "cashier_shift" | "company" | "group" | "city_ledger";
+            feature: "organization" | "property" | "building" | "floor" | "room_type" | "room" | "department" | "cost_center" | "user" | "role" | "device" | "setting" | "audit_log" | "business_date" | "license" | "fiscal_period" | "account" | "journal" | "transaction_code" | "posting_rule" | "tax" | "guest" | "rate_plan" | "reservation" | "stay" | "folio" | "cashier_shift" | "company" | "group" | "city_ledger" | "night_audit";
             /** @enum {string} */
             action: "create" | "read" | "update" | "delete" | "approve";
         };
@@ -12869,6 +13412,14 @@ export interface components {
             /** @default null */
             cancelPercent: string | null;
             /**
+             * @description Denda no-show (ditagih night audit); tidak ikut aturan bebas batal
+             * @default FIRST_NIGHT
+             * @enum {string}
+             */
+            noShowPenalty: "NONE" | "FIRST_NIGHT" | "PERCENT" | "FULL";
+            /** @default null */
+            noShowPercent: string | null;
+            /**
              * @description Deposit yang diminta untuk menjamin reservasi
              * @default NONE
              * @enum {string}
@@ -12916,6 +13467,9 @@ export interface components {
             /** @enum {string} */
             cancelPenalty?: "NONE" | "FIRST_NIGHT" | "PERCENT" | "FULL";
             cancelPercent?: string | null;
+            /** @enum {string} */
+            noShowPenalty?: "NONE" | "FIRST_NIGHT" | "PERCENT" | "FULL";
+            noShowPercent?: string | null;
             /** @enum {string} */
             deposit?: "NONE" | "FIRST_NIGHT" | "PERCENT" | "FULL";
             depositPercent?: string | null;
@@ -13398,6 +13952,14 @@ export interface components {
             children: number;
             notes?: string | null;
         };
+        GroupCheckInRequest: {
+            reservationIds: string[];
+            /**
+             * @description Kamar yang belum di-assign diisi otomatis dengan kamar siap tipe yang sama
+             * @default true
+             */
+            autoAssign: boolean;
+        };
         CancelGroupRequest: {
             /** @description Nilai `version` terakhir yang Anda baca */
             version: number;
@@ -13494,6 +14056,14 @@ export interface components {
             /** @example 150000.00 */
             amount: string;
             reason: string;
+        };
+        RunNightAuditRequest: {
+            /**
+             * Format: date
+             * @description Wajib sama dengan business date aktif (mencegah audit ganda dari layar lama)
+             * @example 2026-12-24
+             */
+            businessDate: string;
         };
         InstallLicenseRequest: {
             /** @description Isi file lisensi (KHMS1....) */
@@ -14409,6 +14979,9 @@ export interface components {
             cancelPenalty: "NONE" | "FIRST_NIGHT" | "PERCENT" | "FULL";
             cancelPercent: string | null;
             /** @enum {string} */
+            noShowPenalty: "NONE" | "FIRST_NIGHT" | "PERCENT" | "FULL";
+            noShowPercent: string | null;
+            /** @enum {string} */
             deposit: "NONE" | "FIRST_NIGHT" | "PERCENT" | "FULL";
             depositPercent: string | null;
             sortOrder: number;
@@ -15103,6 +15676,76 @@ export interface components {
                 guestName: string;
             }[];
         };
+        GroupArrivals: {
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            businessDate: string;
+            reservations: {
+                /** Format: uuid */
+                id: string;
+                number: string;
+                /** @enum {string} */
+                status: "TENTATIVE" | "CONFIRMED" | "GUARANTEED" | "CHECKED_IN" | "CHECKED_OUT" | "CANCELLED" | "NO_SHOW";
+                version: number;
+                guest: string;
+                /** @description Identitas pemesan wajib diisi sebelum check-in (setting) */
+                issue: "GUEST_ID_REQUIRED" | null;
+                rooms: {
+                    /** Format: uuid */
+                    id: string;
+                    lineNo: number;
+                    guestName: string | null;
+                    roomType: {
+                        /** Format: uuid */
+                        id: string;
+                        code: string;
+                    };
+                    room: {
+                        /** Format: uuid */
+                        id: string;
+                        number: string;
+                        /** @enum {string} */
+                        hkStatus: "VACANT_CLEAN" | "VACANT_DIRTY" | "OCCUPIED_CLEAN" | "OCCUPIED_DIRTY" | "INSPECTED" | "OUT_OF_ORDER" | "OUT_OF_SERVICE";
+                    } | null;
+                    /**
+                     * Format: date
+                     * @example 2026-12-24
+                     */
+                    arrivalDate: string;
+                    /**
+                     * Format: date
+                     * @example 2026-12-24
+                     */
+                    departureDate: string;
+                    issue: ("ROOM_NOT_ASSIGNED" | "ROOM_NOT_READY") | null;
+                }[];
+            }[];
+            /** @description Kamar siap (VC/INS) dan kosong per roomTypeId, untuk auto-assign */
+            freeRooms: {
+                [key: string]: number;
+            };
+        };
+        GroupCheckInResult: {
+            /** @description Jumlah reservasi yang berhasil check-in */
+            checkedIn: number;
+            skipped: number;
+            /** @description Jumlah kamar yang check-in */
+            rooms: number;
+            results: {
+                /** Format: uuid */
+                reservationId: string;
+                number: string | null;
+                ok: boolean;
+                /** @description Nomor kamar yang check-in */
+                rooms: string[];
+                /** @description Kamar reservasi ini yang belum bisa check-in (belum di-assign / belum siap) */
+                pendingRooms: number;
+                code: string | null;
+                message: string | null;
+            }[];
+        };
         ArAccount: {
             /** Format: uuid */
             id: string;
@@ -15417,6 +16060,329 @@ export interface components {
                 balance: string;
             };
         };
+        NightAuditPreview: {
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            businessDate: string;
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            nextBusinessDate: string;
+            lastNightAuditAt: string | null;
+            /** @description false bila ada pemeriksaan BLOCK */
+            canRun: boolean;
+            /** @description Audit business date ini yang pernah dicoba (gagal / sedang berjalan) */
+            audit: components["schemas"]["NightAuditSummary"] | null;
+            checks: components["schemas"]["NightAuditCheck"][];
+            counts: {
+                inHouse: number;
+                roomChargesPending: number;
+                noShowCandidates: number;
+                dueOuts: number;
+                openShifts: number;
+            };
+            settings: {
+                autoNoShow: boolean;
+                requireCashierClosed: boolean;
+                occupiedToDirty: boolean;
+                highBalanceLimit: number;
+            };
+        };
+        NightAuditSummary: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            businessDate: string;
+            /** @enum {string} */
+            status: "RUNNING" | "COMPLETED" | "FAILED";
+            attempts: number;
+            steps: components["schemas"]["NightAuditSteps"];
+            error: {
+                code: string;
+                message: string;
+            } | null;
+            /** Format: date-time */
+            startedAt: string;
+            startedBy: {
+                /** Format: uuid */
+                id: string;
+                fullName: string;
+            } | null;
+            completedAt: string | null;
+        };
+        /** @description Hasil langkah yang sudah selesai */
+        NightAuditSteps: {
+            noShow?: {
+                noShow: number;
+                cancelled: number;
+                partial: number;
+                penaltyFolios: number;
+                /** @example 1250000.00 */
+                penalty: string;
+            };
+            roomCharges?: {
+                posted: number;
+                skipped: number;
+                /** @example 1250000.00 */
+                total: string;
+            };
+            housekeeping?: {
+                rooms: number;
+            };
+            reports?: {
+                created: number;
+            };
+        };
+        NightAuditCheck: {
+            /** @enum {string} */
+            code: "AUDIT_RUNNING" | "OPEN_SHIFTS" | "DUE_OUTS" | "PERIOD_NOT_OPEN" | "PENDING_ARRIVALS" | "NO_SHOWS" | "ZERO_RATE" | "HIGH_BALANCE" | "NEXT_PERIOD_NOT_OPEN";
+            /** @enum {string} */
+            severity: "BLOCK" | "WARN";
+            count: number;
+            /** @description Maksimal 50 baris */
+            items: {
+                /** @description Id terkait (baris kamar, shift, reservasi, folio) */
+                id: string;
+                label: string;
+                reservationId: string | null;
+                folioId: string | null;
+            }[];
+        };
+        NightAudit: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            businessDate: string;
+            /** @enum {string} */
+            status: "RUNNING" | "COMPLETED" | "FAILED";
+            attempts: number;
+            steps: components["schemas"]["NightAuditSteps"];
+            error: {
+                code: string;
+                message: string;
+            } | null;
+            /** Format: date-time */
+            startedAt: string;
+            startedBy: {
+                /** Format: uuid */
+                id: string;
+                fullName: string;
+            } | null;
+            completedAt: string | null;
+            /** @description Laporan yang tersedia */
+            reports: ("MANAGER_FLASH" | "OCCUPANCY" | "REVENUE" | "TRIAL_BALANCE" | "HIGH_BALANCE" | "RATE_VARIANCE" | "NO_SHOW_CANCEL")[];
+        };
+        NightAuditReport: {
+            /** @enum {string} */
+            kind: "MANAGER_FLASH" | "OCCUPANCY" | "REVENUE" | "TRIAL_BALANCE" | "HIGH_BALANCE" | "RATE_VARIANCE" | "NO_SHOW_CANCEL";
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            businessDate: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Isi sesuai `kind`; TRIAL_BALANCE memakai bentuk TrialBalance */
+            data: components["schemas"]["ManagerFlashReport"] | components["schemas"]["OccupancyReport"] | components["schemas"]["RevenueReport"] | components["schemas"]["HighBalanceReport"] | components["schemas"]["RateVarianceReport"] | components["schemas"]["NoShowCancelReport"] | {
+                [key: string]: unknown;
+            };
+        };
+        ManagerFlashReport: {
+            today: components["schemas"]["FlashFigures"];
+            mtd: components["schemas"]["FlashFigures"];
+            ytd: components["schemas"]["FlashFigures"];
+            payments: {
+                code: string;
+                group: string;
+                count: number;
+                /** @example 1250000.00 */
+                amount: string;
+            }[];
+            /**
+             * @description Deposit reservasi diterima hari ini
+             * @example 1250000.00
+             */
+            deposits: string;
+            tomorrow: {
+                /**
+                 * Format: date
+                 * @example 2026-12-24
+                 */
+                date: string;
+                arrivals: number;
+                departures: number;
+                roomsBooked: number;
+                /**
+                 * @description Persen, 2 desimal
+                 * @example 72.50
+                 */
+                occupancy: string;
+            };
+        };
+        FlashFigures: {
+            days: number;
+            totalRooms: number;
+            oooRooms: number;
+            availableRooms: number;
+            roomsSold: number;
+            compRooms: number;
+            /**
+             * @description Persen, 2 desimal
+             * @example 72.50
+             */
+            occupancy: string;
+            /**
+             * @description Semua tagihan grup ROOM (termasuk denda no-show / batal), sebelum pajak
+             * @example 1250000.00
+             */
+            roomRevenue: string;
+            /**
+             * @description Room charge per malam saja; dasar ADR dan RevPAR
+             * @example 1250000.00
+             */
+            roomChargeRevenue: string;
+            /** @example 1250000.00 */
+            otherRevenue: string;
+            /** @example 1250000.00 */
+            totalRevenue: string;
+            /** @example 1250000.00 */
+            serviceAndTax: string;
+            /** @example 1250000.00 */
+            adr: string;
+            /** @example 1250000.00 */
+            revpar: string;
+            adults: number;
+            children: number;
+            arrivals: number;
+            departures: number;
+            noShows: number;
+            cancellations: number;
+            /** @example 1250000.00 */
+            payments: string;
+        };
+        OccupancyReport: {
+            rows: {
+                /** Format: uuid */
+                roomTypeId: string;
+                code: string;
+                totalRooms: number;
+                oooRooms: number;
+                roomsSold: number;
+                /**
+                 * @description Persen, 2 desimal
+                 * @example 72.50
+                 */
+                occupancy: string;
+                /** @example 1250000.00 */
+                revenue: string;
+                /** @example 1250000.00 */
+                adr: string;
+                adults: number;
+                children: number;
+            }[];
+        };
+        RevenueReport: {
+            charges: {
+                code: string;
+                group: string;
+                count: number;
+                /** @example 1250000.00 */
+                base: string;
+                /** @example 1250000.00 */
+                tax: string;
+                /** @example 1250000.00 */
+                total: string;
+            }[];
+            payments: {
+                code: string;
+                group: string;
+                count: number;
+                /** @example 1250000.00 */
+                amount: string;
+            }[];
+            totals: {
+                /** @example 1250000.00 */
+                base: string;
+                /** @example 1250000.00 */
+                tax: string;
+                /** @example 1250000.00 */
+                total: string;
+                /** @example 1250000.00 */
+                payments: string;
+            };
+        };
+        HighBalanceReport: {
+            limit: number;
+            rows: {
+                /** Format: uuid */
+                folioId: string;
+                number: string;
+                type: string;
+                name: string;
+                room: string | null;
+                reservationId: string | null;
+                /** @example 1250000.00 */
+                balance: string;
+                /** @description Limit akun city ledger perusahaan (bila ada) */
+                creditLimit: string | null;
+            }[];
+        };
+        RateVarianceReport: {
+            rows: {
+                /** Format: uuid */
+                reservationId: string;
+                number: string;
+                room: string | null;
+                guest: string;
+                ratePlan: string;
+                roomType: string;
+                /** @example 1250000.00 */
+                rack: string;
+                /** @example 1250000.00 */
+                actual: string;
+                /** @example 1250000.00 */
+                variance: string;
+                /**
+                 * @description Persen, 2 desimal
+                 * @example 72.50
+                 */
+                variancePct: string;
+                /**
+                 * @description OVERRIDE = harga manual; GROUP = harga block grup; CHANGED = harga rate plan berubah setelah reservasi dibuat
+                 * @enum {string}
+                 */
+                reason: "OVERRIDE" | "GROUP" | "CHANGED";
+            }[];
+            checked: number;
+        };
+        NoShowCancelReport: {
+            rows: {
+                /** Format: uuid */
+                reservationId: string;
+                number: string;
+                guest: string;
+                /** @enum {string} */
+                status: "NO_SHOW" | "CANCELLED" | "PARTIAL_NO_SHOW";
+                /** @enum {string} */
+                source: "NIGHT_AUDIT" | "MANUAL";
+                rooms: number;
+                /** @example 1250000.00 */
+                penalty: string;
+                /** @example 1250000.00 */
+                deposits: string;
+                penaltyFolio: string | null;
+                reason: string | null;
+            }[];
+        };
         LicenseStatus: {
             /** @enum {string} */
             status: "VALID" | "EXPIRING" | "GRACE" | "EXPIRED" | "MAINTENANCE_EXPIRED" | "NOT_YET_VALID" | "NONE" | "INVALID" | "CLOCK_TAMPERED";
@@ -15479,7 +16445,7 @@ export interface components {
          */
         PermissionOutput: {
             /** @enum {string} */
-            feature: "organization" | "property" | "building" | "floor" | "room_type" | "room" | "department" | "cost_center" | "user" | "role" | "device" | "setting" | "audit_log" | "business_date" | "license" | "fiscal_period" | "account" | "journal" | "transaction_code" | "posting_rule" | "tax" | "guest" | "rate_plan" | "reservation" | "stay" | "folio" | "cashier_shift" | "company" | "group" | "city_ledger";
+            feature: "organization" | "property" | "building" | "floor" | "room_type" | "room" | "department" | "cost_center" | "user" | "role" | "device" | "setting" | "audit_log" | "business_date" | "license" | "fiscal_period" | "account" | "journal" | "transaction_code" | "posting_rule" | "tax" | "guest" | "rate_plan" | "reservation" | "stay" | "folio" | "cashier_shift" | "company" | "group" | "city_ledger" | "night_audit";
             /** @enum {string} */
             action: "create" | "read" | "update" | "delete" | "approve";
         };
