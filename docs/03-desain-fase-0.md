@@ -23,7 +23,7 @@ Fase 0 membangun fondasi yang dipakai semua modul berikutnya: struktur kode, dat
 | ACC-02 | Posting engine | Kode transaksi → aturan posting → jurnal seimbang |
 | ACC-24 | Mesin pajak | Tarif bertanggal, inklusif/eksklusif, urutan service-pajak |
 | — | Business date | Tanggal operasional per properti, terpisah dari jam sistem |
-| — | Kerangka `hms_app` | Login, pilih properti, i18n, tema, koneksi Socket.IO |
+| — | Kerangka `hms_web` | Login, pilih properti, i18n, tema dinamis per hotel, koneksi Socket.IO (aplikasi mobile `hms_app` menyusul) |
 
 Di luar cakupan Fase 0: reservasi, folio, housekeeping, night audit (Fase 1), UI Super Admin dan Cloud Hub penuh (bertahap mulai Fase 1).
 
@@ -37,12 +37,13 @@ kovalen_hms/
 │   └── compose.prod.yml        # dipakai di server hotel
 ├── docs/
 ├── hms_api/                    # Express + TypeScript + Prisma
-├── hms_app/                    # Flutter Windows + Android
+├── hms_web/                    # Vite + React + Tailwind (FO, kasir, back office)
+├── hms_app/                    # Flutter Android (HK, engineering, POS, GM) — menyusul
 ├── hms_agent/                  # Kovalen Agent (Fase 1)
 ├── hms_cloud/                  # Cloud Hub + CLI lisensi
 ├── hms_booking/                # booking engine (Fase 3)
 └── packages/
-    └── api_contract/           # OpenAPI → client Dart + tipe TS
+    └── api_contract/           # OpenAPI → tipe TS (web) dan client Dart (mobile)
 ```
 
 ### 2.1 Struktur `hms_api` (per fitur, seperti rms_api)
@@ -438,7 +439,9 @@ File lisensi `license.kvl` = `base64url(payload JSON)` + `.` + `base64url(tanda 
 
 - Backend: kode error dan pesan di `src/core/i18n/id.json` dan `en.json`; bahasa dari `Accept-Language`, fallback ke `properties.default_language`.
 - Master data: field `jsonb` `{id, en}`; API mengembalikan objek lengkap, aplikasi memilih bahasa tampilan.
-- Flutter: `gen-l10n` dengan `lib/l10n/app_id.arb` dan `app_en.arb`; pilihan bahasa per user disimpan di profil.
+- Web: i18next dengan `src/i18n/id.ts` dan `en.ts`.
+- Mobile (Flutter): `gen-l10n` dengan `lib/l10n/app_id.arb` dan `app_en.arb`.
+- Pilihan bahasa per user disimpan di profil.
 - Bahasa baru = tambah file terjemahan + kunci `xx` di field master, tanpa perubahan kode.
 
 ## 12. Lingkungan pengembangan
@@ -462,7 +465,7 @@ npm run db:seed         # hotel demo + COA + role default
 npm test                # Vitest + Supertest, database test terpisah
 ```
 
-Produksi di server hotel memakai `compose.prod.yml` dengan Caddy sebagai reverse proxy HTTPS (sertifikat dari CA internal Kovalen, dipercaya oleh aplikasi Flutter).
+Produksi di server hotel memakai `compose.prod.yml` dengan Caddy sebagai reverse proxy HTTPS (sertifikat dari CA internal Kovalen, dipercaya oleh browser dan aplikasi Android).
 
 ## 13. Data hotel demo (seed)
 
@@ -494,7 +497,7 @@ COA dan aturan posting ini adalah draf teknis; perlu direview akuntan hotel sebe
 | 0.9 | Mesin pajak + kode transaksi + posting engine | Contoh Rp 500.000 → jurnal Rp 605.000 seimbang |
 | 0.10 | Lisensi: verifikasi file, guard modul, CLI `license issue` | File diubah 1 karakter → ditolak |
 | 0.11 | Socket.IO + outbox sinkron (tanpa pengirim) | Event `room.status.changed` diterima klien test |
-| 0.12 | Kerangka `hms_app`: login, pilih properti, i18n id/en, tema, socket | Login dari Windows dan Android ke API lokal |
+| 0.12 | Kerangka `hms_web`: login, pilih properti, i18n id/en, tema, socket, room rack, master kamar | Login dari browser ke API lokal, perubahan kamar tampil realtime |
 
 ## 15. Pertanyaan untuk direview
 

@@ -230,12 +230,13 @@ Sistem dipasang on-premise di tiap hotel: satu server lokal menjalankan backend 
 | Database | PostgreSQL 16 | Backup harian lokal + salinan terenkripsi ke cloud saat online |
 | Realtime | Socket.IO di LAN | Notifikasi tetap jalan tanpa internet |
 | Job dan antrean | Redis + BullMQ | Night audit, email, laporan terjadwal, antrean sinkron ke cloud |
-| App staf | Flutter Windows + Android, Riverpod | Windows: FO, kasir, back office; Android: HK, engineering, POS, manajer |
-| Cache klien | Drift (SQLite) | Klien tetap bekerja terbatas bila server lokal sempat mati |
+| App staf (meja) | Web: Vite + React + Tailwind, TanStack Router/Query | FO, reservasi, kasir, back office; dibuka di browser dari server lokal, tanpa instalasi |
+| App staf (mobile) | Flutter Android, Riverpod | Housekeeping, engineering, POS tablet, stock opname, dashboard GM, layanan karyawan |
+| Cache klien | Drift (SQLite) di aplikasi mobile | Aplikasi mobile tetap bekerja terbatas bila server lokal sempat mati |
 | Komponen cloud | Kovalen Cloud Hub di VPS | Booking engine, relay channel manager, lisensi, update, akses owner jarak jauh, layanan data grup |
 | Booking engine tamu | Next.js di cloud | Reservasi masuk antrean, ditarik server hotel saat online |
 | Rilis dan update | Docker image bertanda versi, GitHub Actions | Update lewat Cloud Hub atau paket offline |
-| Bahasa | Flutter gen-l10n (ARB) + kunci pesan backend | Indonesia + English, bahasa baru cukup tambah file |
+| Bahasa | i18next (web), Flutter gen-l10n (mobile), kunci pesan backend | Indonesia + English, bahasa baru cukup tambah file |
 
 **Aturan desain data yang wajib sejak hari pertama:**
 
@@ -296,7 +297,7 @@ Anda hanya men-deploy ke satu tempat, Kovalen Cloud Hub; server setiap hotel men
 | Kovalen Cloud Hub | VPS Kovalen (satu deployment, GitHub Actions) | Super Admin, server lisensi, daftar rilis, monitoring, relay support |
 | Registry image | GitHub Container Registry (privat) | Menyimpan Docker image API per versi |
 | Kovalen Agent | Server hotel, berjalan di Docker | Heartbeat, cek dan pasang update, backup, buka sesi support |
-| Paket aplikasi klien | Disimpan di server hotel | Installer Windows dan APK Android versi terbaru untuk perangkat di LAN |
+| Paket aplikasi klien | Disimpan di server hotel | Web app disajikan langsung oleh server; APK Android versi terbaru untuk perangkat di LAN |
 
 **Instalasi pertama (sekali per hotel):**
 
@@ -310,7 +311,7 @@ Anda hanya men-deploy ke satu tempat, Kovalen Cloud Hub; server setiap hotel men
 2. GitHub Actions menjalankan test, build image, push ke registry, lalu mendaftarkan rilis di Cloud Hub beserta channel (`beta` atau `stable`).
 3. Agent di tiap hotel mengecek Cloud Hub setiap jam lewat koneksi keluar (tidak perlu IP publik atau port terbuka di hotel).
 4. Update dipasang otomatis di jendela pemeliharaan, misal 03.00 setelah night audit: backup database, `prisma migrate deploy`, health check; gagal → rollback ke versi sebelumnya.
-5. Aplikasi Windows dan Android mengecek versi server saat login, lalu mengunduh pembaruan dari server lokal; versi klien yang terlalu lama ditolak oleh API.
+5. Web app otomatis memakai versi terbaru dari server. Aplikasi Android mengecek versi server saat login, lalu mengunduh pembaruan dari server lokal; versi klien yang terlalu lama ditolak oleh API.
 6. Rilis bertahap: ke hotel demo dan channel `beta` dulu, `stable` beberapa hari kemudian.
 7. Hotel model beli putus hanya ditawari versi yang dirilis sebelum `maintenance_until`.
 8. Hotel tanpa internet: paket update offline bertanda tangan digital, dipasang lewat flashdisk.
@@ -390,7 +391,7 @@ Total perkiraan 12–13 bulan untuk satu developer penuh waktu dengan bantuan AI
 | --- | --- |
 | Database | PostgreSQL |
 | Backend | Express.js (TypeScript) + Docker |
-| Aplikasi | Flutter Windows + Android; web hanya untuk booking engine tamu |
+| Aplikasi | Web (Vite + React) untuk semua pekerjaan di meja; Flutter Android untuk staf lapangan dan manajer; booking engine tamu terpisah (diperbarui 23 Nov 2026) |
 | Model jual | Lisensi per hotel, on-premise, tetap jalan offline |
 | POS F&B | Dibangun baru, terpisah dari RMS |
 | Channel manager | Fase 3, lewat channel manager pihak ketiga; mode manual tersedia sejak Fase 1 |

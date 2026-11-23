@@ -197,7 +197,7 @@ Daftar lengkap fitur per modul, dengan kode untuk dipakai sebagai backlog. Kolom
 | SYS-01 | User dan role dinamis | Izin per fitur (create/read/update/delete/approve), batas per departemen | 0 |
 | SYS-02 | Approval engine | Batas nilai per role (void, diskon, PO), approval dari HP | 0 |
 | SYS-03 | Audit log | Siapa, kapan, perangkat, nilai sebelum-sesudah untuk semua aksi sensitif | 0 |
-| SYS-04 | Notifikasi real-time | Socket.IO di LAN ke Windows dan Android; FCM saat di luar hotel | 0 |
+| SYS-04 | Notifikasi real-time | Socket.IO di LAN ke web dan Android; FCM untuk aplikasi Android saat di luar hotel | 0 |
 | SYS-05 | Bahasa | Indonesia + English untuk UI, dokumen tamu dan laporan; bahasa baru lewat file terjemahan | 0 |
 | SYS-06 | Offline-first | Server lokal tetap jalan tanpa internet; antrean sinkron ke cloud | 0 |
 | SYS-07 | Backup | Otomatis harian ke disk kedua + cloud terenkripsi; tes restore bulanan | 0 |
@@ -272,4 +272,4 @@ PMS internasional umumnya kuat di front office tapi lemah di akuntansi lokal, at
 | X-07 | Approval dari HP | Owner dan manajer menyetujui void, diskon, PO dari mana saja | 3 |
 | X-08 | WhatsApp sebagai kanal utama | Konfirmasi, pengingat, folio dan survei lewat WhatsApp, kanal yang dipakai tamu Indonesia | 1 |
 | X-09 | Harga lisensi sekali beli | Tanpa biaya bulanan per kamar seperti PMS cloud; cocok untuk hotel yang tidak mau langganan | 0 |
-| X-10 | Desain modern dan cepat | Aplikasi native Windows/Android, kerja dengan keyboard untuk FO, layar sentuh untuk HK dan POS | 1 |
+| X-10 | Desain modern dan cepat | Web app untuk FO dan back office (kerja dengan keyboard), aplikasi Android untuk HK dan POS (layar sentuh) | 1 |
