@@ -140,23 +140,26 @@ model Floor {
 }
 
 model RoomType {
-  id            String   @id @db.Uuid
-  propertyId    String   @map("property_id") @db.Uuid
-  code          String
-  name          Json
-  description   Json?
-  maxAdults     Int      @map("max_adults")
-  maxChildren   Int      @default(0) @map("max_children")
-  baseOccupancy Int      @default(2) @map("base_occupancy")
-  sortOrder     Int      @default(0) @map("sort_order")
-  isActive      Boolean  @default(true) @map("is_active")
-  version       Int      @default(1)
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  createdBy     String?  @map("created_by") @db.Uuid
-  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
-  updatedBy     String?  @map("updated_by") @db.Uuid
+  id              String   @id @db.Uuid
+  propertyId      String   @map("property_id") @db.Uuid
+  code            String
+  name            Json
+  description     Json?
+  maxAdults       Int      @map("max_adults")
+  maxChildren     Int      @default(0) @map("max_children")
+  baseOccupancy   Int      @default(2) @map("base_occupancy")
+  sortOrder       Int      @default(0) @map("sort_order")
+  /// Bobot pekerjaan housekeeping per kamar (kamar departure ×1,5)
+  cleaningCredits Int      @default(1) @map("cleaning_credits")
+  isActive        Boolean  @default(true) @map("is_active")
+  version         Int      @default(1)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy       String?  @map("created_by") @db.Uuid
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  updatedBy       String?  @map("updated_by") @db.Uuid
 
   property         Property          @relation(fields: [propertyId], references: [id])
+  checklistItems   HkChecklistItem[]
   rooms            Room[]
   ratePrices       RatePlanPrice[]
   rateDays         RateDay[]
@@ -174,6 +177,10 @@ model Room {
   floorId    String?  @map("floor_id") @db.Uuid
   number     String
   hkStatus   HkStatus @default(VACANT_DIRTY) @map("hk_status")
+  /// Flag harian (direset night audit / check-out)
+  dnd        Boolean  @default(false)
+  makeUpRoom Boolean  @default(false) @map("make_up_room")
+  turndown   Boolean  @default(false)
   notes      String?
   isActive   Boolean  @default(true) @map("is_active")
   version    Int      @default(1)
@@ -187,6 +194,10 @@ model Room {
   floor    Floor?   @relation(fields: [floorId], references: [id])
 
   reservationRooms ReservationRoom[]
+  blocks           RoomBlock[]
+  statusLogs       RoomStatusLog[]
+  hkAssignments    HkAssignment[]
+  hkDiscrepancies  HkDiscrepancy[]
 
   @@unique([propertyId, number])
   @@index([roomTypeId])
@@ -287,6 +298,7 @@ model User {
   refreshTokens RefreshToken[]
 
   cashierShifts CashierShift[]
+  hkAssignments HkAssignment[]
 
   @@index([organizationId])
   @@map("users")
@@ -1613,4 +1625,188 @@ model NightAuditReport {
   @@unique([nightAuditId, kind])
   @@index([propertyId, businessDate])
   @@map("night_audit_reports")
+}
+
+// ─── Housekeeping (Fase 1, langkah 1.5) ──────────────────────
+
+enum RoomBlockKind {
+  /// out of order: keluar dari inventori jual
+  OOO
+  /// out of service: tetap dijual, tidak bisa di-assign
+  OOS
+
+  @@map("room_block_kind")
+}
+
+enum RoomBlockStatus {
+  ACTIVE
+  RELEASED
+
+  @@map("room_block_status")
+}
+
+/// Kamar OOO/OOS bertanggal [fromDate, toDate)
+model RoomBlock {
+  id         String          @id @db.Uuid
+  propertyId String          @map("property_id") @db.Uuid
+  roomId     String          @map("room_id") @db.Uuid
+  kind       RoomBlockKind
+  fromDate   DateTime        @map("from_date") @db.Date
+  toDate     DateTime        @map("to_date") @db.Date
+  reason     String
+  status     RoomBlockStatus @default(ACTIVE)
+  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy  String          @map("created_by") @db.Uuid
+  releasedAt DateTime?       @map("released_at") @db.Timestamptz(3)
+  releasedBy String?         @map("released_by") @db.Uuid
+
+  room Room @relation(fields: [roomId], references: [id])
+
+  @@index([propertyId, status])
+  @@index([roomId])
+  @@map("room_blocks")
+}
+
+enum HkStatusSource {
+  HK
+  FO
+  NIGHT_AUDIT
+  SYSTEM
+
+  @@map("hk_status_source")
+}
+
+/// Riwayat status housekeeping kamar (diisi trigger database setiap hk_status berubah)
+model RoomStatusLog {
+  id         String         @id @db.Uuid
+  propertyId String         @map("property_id") @db.Uuid
+  roomId     String         @map("room_id") @db.Uuid
+  fromStatus HkStatus       @map("from_status")
+  toStatus   HkStatus       @map("to_status")
+  source     HkStatusSource
+  note       String?
+  userId     String?        @map("user_id") @db.Uuid
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  room Room @relation(fields: [roomId], references: [id])
+
+  @@index([roomId, createdAt])
+  @@map("room_status_logs")
+}
+
+enum HkTaskType {
+  DEPARTURE
+  STAYOVER
+  ARRIVAL
+  VACANT
+
+  @@map("hk_task_type")
+}
+
+enum HkTaskStatus {
+  PENDING
+  IN_PROGRESS
+  DONE
+  INSPECTED
+  REJECTED
+
+  @@map("hk_task_status")
+}
+
+/// Penugasan room attendant per business date (satu per kamar per hari)
+model HkAssignment {
+  id           String       @id @db.Uuid
+  propertyId   String       @map("property_id") @db.Uuid
+  businessDate DateTime     @map("business_date") @db.Date
+  roomId       String       @map("room_id") @db.Uuid
+  attendantId  String       @map("attendant_id") @db.Uuid
+  task         HkTaskType
+  credits      Decimal      @db.Decimal(5, 2)
+  priority     Int          @default(3)
+  status       HkTaskStatus @default(PENDING)
+  /// Hasil checklist saat selesai: [{ label, done }]
+  checklist    Json?
+  note         String?
+  rejectNote   String?      @map("reject_note")
+  startedAt    DateTime?    @map("started_at") @db.Timestamptz(3)
+  finishedAt   DateTime?    @map("finished_at") @db.Timestamptz(3)
+  inspectedAt  DateTime?    @map("inspected_at") @db.Timestamptz(3)
+  inspectedBy  String?      @map("inspected_by") @db.Uuid
+  version      Int          @default(1)
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy    String       @map("created_by") @db.Uuid
+  updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  room      Room @relation(fields: [roomId], references: [id])
+  attendant User @relation(fields: [attendantId], references: [id])
+
+  @@unique([roomId, businessDate])
+  @@index([propertyId, businessDate])
+  @@index([attendantId, businessDate])
+  @@map("hk_assignments")
+}
+
+/// Template checklist pembersihan; roomTypeId kosong = template umum hotel
+model HkChecklistItem {
+  id         String   @id @db.Uuid
+  propertyId String   @map("property_id") @db.Uuid
+  roomTypeId String?  @map("room_type_id") @db.Uuid
+  label      Json
+  sortOrder  Int      @default(0) @map("sort_order")
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  roomType RoomType? @relation(fields: [roomTypeId], references: [id])
+
+  @@index([propertyId, roomTypeId])
+  @@map("hk_checklist_items")
+}
+
+enum HkObserved {
+  VACANT
+  OCCUPIED
+  SLEEP_OUT
+
+  @@map("hk_observed")
+}
+
+enum HkDiscrepancyKind {
+  /// FO in-house, HK melihat kosong
+  SKIP
+  /// in-house, kasur tidak dipakai
+  SLEEP_OUT
+  /// FO kosong, HK melihat terisi
+  OCCUPIED_NO_STAY
+
+  @@map("hk_discrepancy_kind")
+}
+
+enum HkDiscrepancyStatus {
+  OPEN
+  RESOLVED
+
+  @@map("hk_discrepancy_status")
+}
+
+/// Selisih status kamar FO vs pengamatan housekeeping
+model HkDiscrepancy {
+  id           String              @id @db.Uuid
+  propertyId   String              @map("property_id") @db.Uuid
+  businessDate DateTime            @map("business_date") @db.Date
+  roomId       String              @map("room_id") @db.Uuid
+  observed     HkObserved
+  foOccupied   Boolean             @map("fo_occupied")
+  kind         HkDiscrepancyKind
+  note         String?
+  status       HkDiscrepancyStatus @default(OPEN)
+  resolution   String?
+  createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy    String              @map("created_by") @db.Uuid
+  resolvedAt   DateTime?           @map("resolved_at") @db.Timestamptz(3)
+  resolvedBy   String?             @map("resolved_by") @db.Uuid
+
+  room Room @relation(fields: [roomId], references: [id])
+
+  @@index([propertyId, status])
+  @@map("hk_discrepancies")
 }

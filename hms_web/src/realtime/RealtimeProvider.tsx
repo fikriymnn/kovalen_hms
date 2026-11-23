@@ -32,7 +32,10 @@ export function queryKeysFor(e: HmsEvent): unknown[][] {
   const [entity] = e.type.split('.');
   switch (entity) {
     case 'room':
-      return [['rooms'], ['stays']];
+      return [['rooms'], ['stays'], ['housekeeping']];
+    case 'housekeeping':
+    case 'room_block':
+      return [['housekeeping'], ['rooms'], ['availability'], ['night-audit']];
     case 'room_type':
       return [['rooms'], ['room-types']];
     case 'floor':

@@ -13,6 +13,7 @@ import { Decimal, fmt, ZERO } from '../../core/money.js';
 import { computeCharge, type TaxSpec } from '../../core/tax/tax-engine.js';
 import { resolveTaxSpecs } from '../../core/tax/tax-rates.js';
 import { addDays, fromDbDate, toDbDate } from '../../core/time/date.js';
+import { oooByNight } from '../housekeeping/room-state.js';
 import { ACTIVE_STATUSES, MAX_NIGHTS, type ReservationLineInput } from './reservations.schema.js';
 
 type Tx = Prisma.TransactionClient;
@@ -401,6 +402,7 @@ export async function assertAvailability(
   const typeIds = [...new Set(lines.map((l) => l.roomTypeId))];
   const exclude = opts.excludeReservationId ? { excludeReservationId: opts.excludeReservationId } : {};
   const capacity = await roomCapacity(tx, propertyId, typeIds);
+  const ooo = await oooByNight(tx, propertyId, from, to, typeIds);
   const booked = await bookedByNight(tx, propertyId, from, to, { roomTypeIds: typeIds, ...exclude });
   const holds = await groupHolds(tx, propertyId, from, to, opts.businessDate, { roomTypeIds: typeIds, ...exclude });
   const hold = new Map(holds.map((h) => [`${h.groupId}|${h.roomTypeId}|${h.date}`, h]));
@@ -416,7 +418,8 @@ export async function assertAvailability(
         h.pickup += 1;
       }
       const used = (booked.get(key) ?? 0) + (held.get(key) ?? 0);
-      const limit = (capacity.get(line.roomTypeId) ?? 0) + opts.overbookingLimit;
+      // kamar OOO keluar dari inventori jual
+      const limit = (capacity.get(line.roomTypeId) ?? 0) - (ooo.get(key) ?? 0) + opts.overbookingLimit;
       if (used > limit) {
         throw new AppError(409, 'NO_AVAILABILITY', undefined, { line: line.lineNo, roomTypeId: line.roomTypeId, date }, { roomType: line.roomTypeCode, date });
       }

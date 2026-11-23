@@ -236,7 +236,7 @@ export const availabilitySchema = z
         code: z.string(),
         name: i18n,
         capacity: z.number().int(),
-        nights: z.array(z.object({ date: ymd, booked: z.number().int(), held: z.number().int().meta({ description: 'Sisa block grup yang belum di-pick-up' }), available: z.number().int() })),
+        nights: z.array(z.object({ date: ymd, booked: z.number().int(), held: z.number().int().meta({ description: 'Sisa block grup yang belum di-pick-up' }), ooo: z.number().int().meta({ description: 'Kamar out of order (keluar dari inventori)' }), available: z.number().int() })),
       }),
     ),
   })

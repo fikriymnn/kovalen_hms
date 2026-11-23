@@ -74,6 +74,7 @@ const roomTypeShape = {
   maxChildren: z.number().int().min(0).max(20).default(0),
   baseOccupancy: z.number().int().min(1).max(20).default(2),
   sortOrder: z.number().int().min(0).max(999).default(0),
+  cleaningCredits: z.number().int().min(0).max(20).default(1).meta({ description: 'Kredit bersih housekeeping (departure ×1,5)' }),
 };
 
 export const roomTypeResource: AnyResource = {
@@ -90,6 +91,7 @@ export const roomTypeResource: AnyResource = {
       maxChildren: z.number().int().min(0).max(20),
       baseOccupancy: z.number().int().min(1).max(20),
       sortOrder: z.number().int().min(0).max(999),
+      cleaningCredits: z.number().int().min(0).max(20),
     },
     'UpdateRoomTypeRequest',
   ),
@@ -149,6 +151,9 @@ export const roomResource: AnyResource = {
       floorId: z.uuid().nullable(),
       notes: z.string().nullable(),
       hkStatus: z.enum(HK_STATUSES).meta({ description: 'Diubah lewat modul housekeeping, bukan di sini' }),
+      dnd: z.boolean(),
+      makeUpRoom: z.boolean(),
+      turndown: z.boolean(),
       roomType: refSummary('RoomTypeRef'),
       floor: refSummary('FloorRef').nullable(),
     })

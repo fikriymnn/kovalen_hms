@@ -18,7 +18,7 @@ const D4 = '2026-12-13';
 describe.skipIf(!databaseUrl)('night audit (integrasi)', () => {
   let prisma: Db;
   let h: Awaited<ReturnType<typeof createHotel>>;
-  const s: Record<string, { id: string; version: number; rooms?: { id: string }[] }> = {};
+  const s = {} as Record<'a' | 'x' | 'b' | 'c' | 'e', { id: string; version: number; rooms?: { id: string }[] }>;
   const owner = () => h.api('na_owner');
   const auditor = () => h.api('na_audit');
   const line = (type: 'std' | 'dlx', arrival: string, departure: string, extra: object = {}) => ({

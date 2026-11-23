@@ -40,8 +40,8 @@ export function RoomRackPage() {
 
   useRealtimeEvent((e) => {
     if (e.propertyId !== property.id) return;
-    if (e.type === 'room.updated' || e.type === 'room.created') {
-      const id = String(e.payload.id);
+    if ((e.type === 'room.updated' || e.type === 'room.created') && typeof e.payload.id === 'string') {
+      const id = e.payload.id;
       const number = rooms.data?.find((r) => r.id === id)?.number ?? '';
       setFlash((f) => ({ id, n: (f?.n ?? 0) + 1 }));
       toast({ title: t('rack.updated', { number }), kind: 'info' });
@@ -151,7 +151,11 @@ export function RoomRackPage() {
                   >
                     <span className="flex items-baseline justify-between">
                       <span className="num text-base font-semibold">{r.number}</span>
-                      <span className="font-mono text-[11px] font-medium">{HK_CODE[r.hkStatus]}</span>
+                      <span className="flex items-center gap-1 font-mono text-[11px] font-medium">
+                        {r.dnd && <span className="rounded-sm bg-fg px-1 text-[10px] text-white" title={t('hkb.flag.dnd')}>DND</span>}
+                        {r.makeUpRoom && <span className="rounded-sm border border-current px-1 text-[10px]" title={t('hkb.flag.makeUpRoom')}>MUR</span>}
+                        {HK_CODE[r.hkStatus]}
+                      </span>
                     </span>
                     {st?.kind === 'in' ? (
                       <>

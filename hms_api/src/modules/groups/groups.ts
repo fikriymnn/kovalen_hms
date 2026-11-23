@@ -29,6 +29,7 @@ import type { Prisma } from '../../generated/prisma/client.js';
 import { resolveLanguage, translate, type Language } from '../../core/i18n/messages.js';
 import { folioBalance } from '../front-desk/ledger.js';
 import { StayService } from '../front-desk/stays.js';
+import { oooByNight, readyStatuses } from '../housekeeping/room-state.js';
 import { folioViewSchema } from '../front-desk/front-desk.schema.js';
 import { FolioService } from '../front-desk/folios.js';
 import { assertAvailability, bookedByNight, hasContract, groupHolds, heldByNight, lockRoomTypes, nightsBetween, roomCapacity } from '../reservations/pricing.js';
@@ -68,8 +69,6 @@ const audit = (tx: Tx, actor: ActorInfo, action: string, entityId: string, after
     ...(extra.reason ? { reason: extra.reason } : {}),
     ...(actor.ip ? { ip: actor.ip } : {}),
   });
-
-const READY = new Set(['VACANT_CLEAN', 'INSPECTED']);
 
 const SOURCE_BY_COMPANY: Record<string, 'CORPORATE' | 'TRAVEL_AGENT' | 'OTHER'> = { CORPORATE: 'CORPORATE', GOVERNMENT: 'CORPORATE', TRAVEL_AGENT: 'TRAVEL_AGENT', OTHER: 'OTHER' };
 
@@ -165,13 +164,14 @@ export class GroupService {
     const typeIds = [...new Set(increased.map((b) => b.roomTypeId))];
     const overbookingLimit = await getSetting(tx, propertyId, SETTINGS.overbookingLimit);
     const capacity = await roomCapacity(tx, propertyId, typeIds);
+    const ooo = await oooByNight(tx, propertyId, from, end, typeIds);
     const booked = await bookedByNight(tx, propertyId, from, end, { roomTypeIds: typeIds });
     const others = heldByNight(await groupHolds(tx, propertyId, from, end, businessDate, { roomTypeIds: typeIds, excludeGroupId: groupId }));
     const pickup = await this.pickup(tx, groupId);
     for (const b of increased) {
       const key = `${b.roomTypeId}|${b.date}`;
       const used = (booked.get(key) ?? 0) + (others.get(key) ?? 0) + Math.max(b.rooms - (pickup.get(key) ?? 0), 0);
-      if (used > (capacity.get(b.roomTypeId) ?? 0) + overbookingLimit) {
+      if (used > (capacity.get(b.roomTypeId) ?? 0) - (ooo.get(key) ?? 0) + overbookingLimit) {
         throw new AppError(409, 'NO_AVAILABILITY', undefined, { roomTypeId: b.roomTypeId, date: b.date }, { roomType: types.get(b.roomTypeId) ?? '', date: b.date });
       }
     }
@@ -483,11 +483,14 @@ export class GroupService {
   }
 
   /** Kamar siap dan tidak terpakai pada [arrival, departure) untuk tipe ini. */
-  private async freeRoom(propertyId: string, roomTypeId: string, arrival: Date, departure: Date, exclude: string[]) {
+  private async freeRoom(propertyId: string, roomTypeId: string, arrival: Date, departure: Date, exclude: string[], ready: string[]) {
     const rows = await this.db.$queryRaw<{ id: string }[]>`
       SELECT r.id FROM rooms r
        WHERE r.property_id = ${propertyId}::uuid AND r.room_type_id = ${roomTypeId}::uuid AND r.is_active
-         AND r.hk_status IN ('VACANT_CLEAN', 'INSPECTED') AND NOT (r.id = ANY(${exclude}::uuid[]))
+         AND r.hk_status::text = ANY(${ready}) AND NOT (r.id = ANY(${exclude}::uuid[]))
+         AND NOT EXISTS (
+           SELECT 1 FROM room_blocks b
+            WHERE b.room_id = r.id AND b.status = 'ACTIVE' AND b.from_date < ${departure}::date AND b.to_date > ${arrival}::date)
          AND NOT EXISTS (
            SELECT 1 FROM reservation_rooms rr
             WHERE rr.room_id = r.id AND rr.status IN ('TENTATIVE', 'CONFIRMED', 'GUARANTEED', 'CHECKED_IN')
@@ -502,6 +505,7 @@ export class GroupService {
     const bd = await this.bd(propertyId);
     const lines = await this.arrivalLines(propertyId, id, bd);
     const requireId = await getSetting(this.db, propertyId, SETTINGS.requireGuestIdOnCheckIn);
+    const readySet = await readyStatuses(this.db, propertyId);
     const out = new Map<string, z.infer<typeof groupArrivalsSchema>['reservations'][number]>();
     for (const l of lines) {
       const r = l.reservation;
@@ -516,7 +520,7 @@ export class GroupService {
         room: l.room,
         arrivalDate: fromDbDate(l.arrivalDate),
         departureDate: fromDbDate(l.departureDate),
-        issue: !l.room ? 'ROOM_NOT_ASSIGNED' : READY.has(l.room.hkStatus) ? null : 'ROOM_NOT_READY',
+        issue: !l.room ? 'ROOM_NOT_ASSIGNED' : readySet.has(l.room.hkStatus) ? null : 'ROOM_NOT_READY',
       });
     }
     const typeIds = [...new Set(lines.map((l) => l.roomTypeId))];
@@ -525,7 +529,8 @@ export class GroupService {
       ? await this.db.$queryRaw<{ room_type_id: string; n: number }[]>`
           SELECT r.room_type_id, count(*)::int AS n FROM rooms r
            WHERE r.property_id = ${propertyId}::uuid AND r.room_type_id = ANY(${typeIds}::uuid[]) AND r.is_active
-             AND r.hk_status IN ('VACANT_CLEAN', 'INSPECTED')
+             AND r.hk_status::text = ANY(${[...readySet]})
+             AND NOT EXISTS (SELECT 1 FROM room_blocks b WHERE b.room_id = r.id AND b.status = 'ACTIVE' AND b.from_date <= ${d}::date AND b.to_date > ${d}::date)
              AND NOT EXISTS (
                SELECT 1 FROM reservation_rooms rr
                 WHERE rr.room_id = r.id AND rr.status IN ('TENTATIVE', 'CONFIRMED', 'GUARANTEED', 'CHECKED_IN')
@@ -545,6 +550,7 @@ export class GroupService {
     const g = await this.current(propertyId, id);
     this.assertActive(g);
     const bd = await this.bd(propertyId);
+    const readySet = await readyStatuses(this.db, propertyId);
     const results: z.infer<typeof groupCheckInResultSchema>['results'] = [];
     const roomIds: string[] = [];
     for (const reservationId of [...new Set(body.reservationIds)]) {
@@ -557,14 +563,14 @@ export class GroupService {
         if (body.autoAssign) {
           const taken: string[] = [];
           for (const l of lines.filter((x) => !x.roomId)) {
-            const roomId = await this.freeRoom(propertyId, l.roomTypeId, l.arrivalDate, l.departureDate, taken);
+            const roomId = await this.freeRoom(propertyId, l.roomTypeId, l.arrivalDate, l.departureDate, taken, [...readySet]);
             if (!roomId) continue;
             version = (await this.reservations.assignRoom(actor, reservationId, l.id, { version, roomId })).version;
             taken.push(roomId);
           }
           lines = (await this.arrivalLines(propertyId, id, bd)).filter((l) => l.reservationId === reservationId);
         }
-        const ready = lines.filter((l) => l.room && READY.has(l.room.hkStatus));
+        const ready = lines.filter((l) => l.room && readySet.has(l.room.hkStatus));
         if (!ready.length) throw new AppError(409, lines.some((l) => !l.room) ? 'ROOM_NOT_ASSIGNED' : 'ROOM_NOT_READY', undefined, undefined, { room: lines[0]?.room?.number ?? '', status: lines[0]?.room?.hkStatus ?? '' });
         const r = await this.stays.checkIn(actor, reservationId, { version, lineIds: ready.map((l) => l.id) });
         roomIds.push(...r.roomIds);

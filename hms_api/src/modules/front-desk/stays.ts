@@ -31,6 +31,7 @@ import type { Prisma } from '../../generated/prisma/client.js';
 import { assertAvailability, isDoubleBooking, lockRoomTypes, priceLines } from '../reservations/pricing.js';
 import { reservationViewSchema } from '../reservations/reservations.schema.js';
 import { ReservationService } from '../reservations/reservations.service.js';
+import { assertRoomNotBlocked, readyStatuses, setHkSource } from '../housekeeping/room-state.js';
 import { createFolio } from './folios.js';
 import {
   changeDepartureSchema,
@@ -46,7 +47,6 @@ import { folioBalance, postFolioLine, routeFor } from './ledger.js';
 import { addRoute, ensureMasterFolio, putRoutesSchema, routeViewSchema, RoutingService } from './routing.js';
 
 type Tx = Prisma.TransactionClient;
-const READY = new Set(['VACANT_CLEAN', 'INSPECTED']);
 const DONE = new Set(['CHECKED_OUT', 'CANCELLED', 'NO_SHOW']);
 
 const audit = (tx: Tx, actor: ActorInfo, action: string, reservationId: string, after: object, extra: { before?: object; reason?: string } = {}) =>
@@ -72,8 +72,11 @@ async function bumpReservation(tx: Tx, actor: ActorInfo, id: string, version: nu
   if (r.count === 0) throw new AppError(409, 'VERSION_CONFLICT');
 }
 
+/** Status kamar dari front desk (check-in / check-out / pindah); kamar yang dikosongkan kehilangan flag harian. */
 async function setRoomStatus(tx: Tx, roomId: string, hkStatus: 'OCCUPIED_CLEAN' | 'VACANT_DIRTY', userId: string) {
-  await tx.room.update({ where: { id: roomId }, data: { hkStatus, version: { increment: 1 }, updatedBy: userId } });
+  await setHkSource(tx, 'FO');
+  const reset = hkStatus === 'VACANT_DIRTY' ? { dnd: false, makeUpRoom: false, turndown: false } : {};
+  await tx.room.update({ where: { id: roomId }, data: { hkStatus, ...reset, version: { increment: 1 }, updatedBy: userId } });
 }
 
 export class StayService {
@@ -148,11 +151,13 @@ export class StayService {
     if (body.lineIds && lines.length !== body.lineIds.length) throw new AppError(400, 'INVALID_REFERENCE', undefined, { field: 'lineIds' });
     if (!lines.length) throw new AppError(409, 'ROOM_NOT_ASSIGNED');
 
+    const ready = await readyStatuses(this.db, propertyId);
     for (const l of lines) {
       if (fromDbDate(l.arrivalDate) > bd) throw new AppError(409, 'ARRIVAL_NOT_TODAY', undefined, { line: l.lineNo }, { date: fromDbDate(l.arrivalDate) });
       if (fromDbDate(l.departureDate) <= bd) throw new AppError(409, 'STAY_ALREADY_ENDED', undefined, { line: l.lineNo });
       if (!l.room) throw new AppError(409, 'ROOM_NOT_ASSIGNED', undefined, { line: l.lineNo });
-      if (!READY.has(l.room.hkStatus)) throw new AppError(409, 'ROOM_NOT_READY', undefined, { line: l.lineNo }, { room: l.room.number, status: l.room.hkStatus });
+      if (!ready.has(l.room.hkStatus)) throw new AppError(409, 'ROOM_NOT_READY', undefined, { line: l.lineNo }, { room: l.room.number, status: l.room.hkStatus });
+      await assertRoomNotBlocked(this.db, l.room, bd, fromDbDate(l.departureDate), { line: l.lineNo });
     }
 
     const idNumber = body.guestId?.idNumber ?? r.guest.idNumber;
@@ -214,11 +219,12 @@ export class StayService {
   async walkIn(actor: ActorInfo, body: z.infer<typeof walkInSchema>, canOverride: boolean) {
     const propertyId = actor.property.propertyId;
     const bd = (await getBusinessDate(this.db, propertyId)).businessDate;
+    const ready = await readyStatuses(this.db, propertyId);
     for (const [i, line] of body.rooms.entries()) {
       if (line.arrivalDate !== bd) throw new AppError(409, 'ARRIVAL_NOT_TODAY', undefined, { line: i + 1 }, { date: line.arrivalDate });
       const room = await this.db.room.findFirst({ where: { id: line.roomId!, propertyId, isActive: true }, select: { number: true, hkStatus: true } });
       if (!room) throw new AppError(400, 'INVALID_REFERENCE', undefined, { line: i + 1, field: 'roomId' });
-      if (!READY.has(room.hkStatus)) throw new AppError(409, 'ROOM_NOT_READY', undefined, { line: i + 1 }, { room: room.number, status: room.hkStatus });
+      if (!ready.has(room.hkStatus)) throw new AppError(409, 'ROOM_NOT_READY', undefined, { line: i + 1 }, { room: room.number, status: room.hkStatus });
     }
     const hasId = body.guest ? Boolean(body.guest.idNumber) : Boolean((await this.db.guest.findFirst({ where: { id: body.guestId! }, select: { idNumber: true } }))?.idNumber);
     if (!hasId && (await getSetting(this.db, propertyId, SETTINGS.requireGuestIdOnCheckIn))) throw new AppError(409, 'GUEST_ID_REQUIRED');
@@ -305,7 +311,9 @@ export class StayService {
     if (line.roomId === body.roomId) throw new AppError(400, 'ROOM_SAME');
     const room = await this.db.room.findFirst({ where: { id: body.roomId, propertyId, isActive: true }, select: { id: true, number: true, hkStatus: true, roomTypeId: true } });
     if (!room) throw new AppError(400, 'INVALID_REFERENCE', undefined, { field: 'roomId' });
-    if (!READY.has(room.hkStatus)) throw new AppError(409, 'ROOM_NOT_READY', undefined, undefined, { room: room.number, status: room.hkStatus });
+    if (!(await readyStatuses(this.db, propertyId)).has(room.hkStatus)) throw new AppError(409, 'ROOM_NOT_READY', undefined, undefined, { room: room.number, status: room.hkStatus });
+    const bd = (await getBusinessDate(this.db, propertyId)).businessDate;
+    await assertRoomNotBlocked(this.db, room, bd, fromDbDate(line.departureDate));
     try {
       await this.db.$transaction(async (tx) => {
         await bumpReservation(tx, actor, line.reservationId, body.version);
@@ -359,6 +367,7 @@ export class StayService {
           companyId: (await this.db.reservation.findUniqueOrThrow({ where: { id: line.reservationId }, select: { companyId: true } })).companyId,
         },
       );
+      if (line.room) await assertRoomNotBlocked(this.db, line.room, current, next);
       const overbookingLimit = await getSetting(this.db, propertyId, SETTINGS.overbookingLimit);
       const roomType = await this.db.roomType.findUniqueOrThrow({ where: { id: line.roomTypeId }, select: { code: true } });
       try {

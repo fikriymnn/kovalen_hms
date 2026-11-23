@@ -130,7 +130,7 @@ function Shell({ property, children }: { property: AccessibleProperty; children:
           {can(property, 'cashier_shift:read') && <NavItem to="/h/$code/cashier" code={property.code}>{t('nav.cashier')}</NavItem>}
 
           <NavSection label={t('nav.operations')} />
-          <NavItem code={property.code} disabled badge={soon}>{t('nav.housekeeping')}</NavItem>
+          {can(property, 'housekeeping:read') ? <NavItem to="/h/$code/housekeeping" code={property.code}>{t('nav.housekeeping')}</NavItem> : <NavItem code={property.code} disabled badge={soon}>{t('nav.housekeeping')}</NavItem>}
           {can(property, 'night_audit:read') ? <NavItem to="/h/$code/night-audit" code={property.code}>{t('nav.nightAudit')}</NavItem> : <NavItem code={property.code} disabled badge={soon}>{t('nav.nightAudit')}</NavItem>}
 
           <NavSection label={t('nav.backOffice')} />

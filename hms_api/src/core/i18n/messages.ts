@@ -157,6 +157,21 @@ const id: Catalog = {
   NIGHT_AUDIT_DATE_MISMATCH: 'Business date sekarang {current}, bukan {date}. Muat ulang halaman',
   NIGHT_AUDIT_BLOCKED: 'Night audit belum bisa dijalankan: {count} hal harus diselesaikan dulu',
   GROUP_NO_ARRIVALS: 'Tidak ada reservasi grup yang bisa check-in hari ini',
+  ROOM_BLOCKED: 'Kamar {room} diblok {kind} {from} s/d {to}',
+  ROOM_BLOCKED_STATUS: 'Kamar {room} sedang {status}; lepas bloknya dulu',
+  ROOM_BLOCK_DATES: 'Tanggal blok tidak valid: mulai paling cepat {businessDate}, maksimal {max} malam',
+  ROOM_BLOCK_OVERLAP: 'Kamar {room} sudah diblok {from} s/d {to}',
+  ROOM_BLOCK_IN_HOUSE: 'Kamar {room} sedang ditempati tamu',
+  ROOM_BLOCK_ASSIGNED: 'Kamar {room} sudah di-assign ke reservasi {reservations}; pindahkan dulu',
+  ROOM_BLOCK_RELEASED: 'Blok kamar ini sudah dilepas',
+  HK_STATUS_INVALID: 'Status {status} tidak cocok untuk kamar {room} saat ini',
+  HK_INSPECT_FORBIDDEN: 'Hanya supervisor yang boleh menandai kamar sudah diinspeksi',
+  HK_ATTENDANT_INVALID: 'Petugas tidak punya akses housekeeping di hotel ini',
+  HK_NOTHING_TO_ASSIGN: 'Tidak ada kamar kotor yang belum punya tugas hari ini',
+  HK_ASSIGNMENT_STATUS: 'Tugas berstatus {status}',
+  HK_NOT_YOUR_TASK: 'Tugas ini milik petugas lain',
+  HK_NO_DISCREPANCY: 'Status kamar {room} sama dengan front office; tidak ada selisih',
+  HK_DISCREPANCY_RESOLVED: 'Discrepancy ini sudah diselesaikan',
 };
 
 const en: Catalog = {
@@ -308,6 +323,21 @@ const en: Catalog = {
   NIGHT_AUDIT_DATE_MISMATCH: 'The business date is now {current}, not {date}. Reload the page',
   NIGHT_AUDIT_BLOCKED: 'Night audit cannot run yet: {count} item(s) must be resolved first',
   GROUP_NO_ARRIVALS: 'No group reservations can be checked in today',
+  ROOM_BLOCKED: 'Room {room} is blocked {kind} from {from} to {to}',
+  ROOM_BLOCKED_STATUS: 'Room {room} is {status}; release its block first',
+  ROOM_BLOCK_DATES: 'Invalid block dates: start on {businessDate} or later, at most {max} nights',
+  ROOM_BLOCK_OVERLAP: 'Room {room} is already blocked from {from} to {to}',
+  ROOM_BLOCK_IN_HOUSE: 'Room {room} is occupied',
+  ROOM_BLOCK_ASSIGNED: 'Room {room} is assigned to reservation {reservations}; move it first',
+  ROOM_BLOCK_RELEASED: 'This room block has already been released',
+  HK_STATUS_INVALID: 'Status {status} does not fit room {room} right now',
+  HK_INSPECT_FORBIDDEN: 'Only a supervisor can mark a room as inspected',
+  HK_ATTENDANT_INVALID: 'This attendant has no housekeeping access at this property',
+  HK_NOTHING_TO_ASSIGN: 'No dirty rooms without a task today',
+  HK_ASSIGNMENT_STATUS: 'The task is {status}',
+  HK_NOT_YOUR_TASK: 'This task belongs to another attendant',
+  HK_NO_DISCREPANCY: 'Room {room} matches front office; there is no discrepancy',
+  HK_DISCREPANCY_RESOLVED: 'This discrepancy has already been resolved',
 };
 
 const catalogs: Record<Language, Catalog> = { id, en };

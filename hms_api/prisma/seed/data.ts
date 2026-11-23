@@ -326,18 +326,18 @@ export const ROLES: { code: string; name: I18n; level: number; grants: Permissio
     code: 'FO_MANAGER',
     name: { id: 'Front Office Manager', en: 'Front Office Manager' },
     level: 10,
-    grants: { ...masterRead, room: ['read', 'update', 'approve'], user: READ, audit_log: READ, business_date: READ, setting: READ, transaction_code: READ, tax: READ, guest: CRUD, rate_plan: CRU, reservation: ALL, stay: CRU, folio: [...CRU, 'approve'], cashier_shift: [...CRU, 'approve'], company: CRU, group: [...CRU, 'approve'], city_ledger: READ, night_audit: ['create', 'read'] },
+    grants: { ...masterRead, room: ['read', 'update', 'approve'], user: READ, audit_log: READ, business_date: READ, setting: READ, transaction_code: READ, tax: READ, guest: CRUD, rate_plan: CRU, reservation: ALL, stay: CRU, folio: [...CRU, 'approve'], cashier_shift: [...CRU, 'approve'], company: CRU, group: [...CRU, 'approve'], city_ledger: READ, night_audit: ['create', 'read'], housekeeping: CRU },
   },
-  { code: 'RECEPTIONIST', name: { id: 'Resepsionis', en: 'Receptionist' }, level: 20, grants: { ...masterRead, business_date: READ, transaction_code: READ, guest: CRU, rate_plan: READ, reservation: CRU, stay: CRU, folio: CRU, cashier_shift: CRU, company: READ, group: READ, city_ledger: READ } },
+  { code: 'RECEPTIONIST', name: { id: 'Resepsionis', en: 'Receptionist' }, level: 20, grants: { ...masterRead, business_date: READ, transaction_code: READ, guest: CRU, rate_plan: READ, reservation: CRU, stay: CRU, folio: CRU, cashier_shift: CRU, company: READ, group: READ, city_ledger: READ, housekeeping: ['read', 'update'] } },
   {
     code: 'NIGHT_AUDITOR',
     name: { id: 'Night Auditor', en: 'Night Auditor' },
     level: 20,
-    grants: { ...masterRead, business_date: ['read', 'update'], journal: READ, audit_log: READ, transaction_code: READ, tax: READ, guest: READ, rate_plan: READ, reservation: READ, stay: READ, folio: CRU, cashier_shift: ['read', 'approve'], company: READ, group: READ, city_ledger: READ, night_audit: ['create', 'read'] },
+    grants: { ...masterRead, business_date: ['read', 'update'], journal: READ, audit_log: READ, transaction_code: READ, tax: READ, guest: READ, rate_plan: READ, reservation: READ, stay: READ, folio: CRU, cashier_shift: ['read', 'approve'], company: READ, group: READ, city_ledger: READ, night_audit: ['create', 'read'], housekeeping: READ },
   },
-  { code: 'EXEC_HOUSEKEEPER', name: { id: 'Executive Housekeeper', en: 'Executive Housekeeper' }, level: 10, grants: { ...masterRead, room: ['read', 'update', 'approve'], reservation: READ, stay: READ } },
-  { code: 'ROOM_ATTENDANT', name: { id: 'Room Attendant', en: 'Room Attendant' }, level: 30, grants: { floor: READ, room: ['read', 'update'] } },
-  { code: 'ENGINEER', name: { id: 'Teknisi', en: 'Engineer' }, level: 30, grants: { floor: READ, room: READ } },
+  { code: 'EXEC_HOUSEKEEPER', name: { id: 'Executive Housekeeper', en: 'Executive Housekeeper' }, level: 10, grants: { ...masterRead, room: ['read', 'update', 'approve'], reservation: READ, stay: READ, housekeeping: ALL } },
+  { code: 'ROOM_ATTENDANT', name: { id: 'Room Attendant', en: 'Room Attendant' }, level: 30, grants: { floor: READ, room: ['read', 'update'], housekeeping: ['read', 'update'] } },
+  { code: 'ENGINEER', name: { id: 'Teknisi', en: 'Engineer' }, level: 30, grants: { floor: READ, room: READ, housekeeping: ['create', 'read'] } },
   { code: 'FNB_MANAGER', name: { id: 'F&B Manager', en: 'F&B Manager' }, level: 10, grants: { property: READ, department: READ, transaction_code: READ, tax: READ } },
   { code: 'OUTLET_CASHIER', name: { id: 'Kasir Outlet', en: 'Outlet Cashier' }, level: 30, grants: { property: READ, transaction_code: READ } },
   { code: 'PURCHASING', name: { id: 'Purchasing', en: 'Purchasing' }, level: 20, grants: { property: READ, department: READ, cost_center: READ } },
@@ -377,4 +377,16 @@ export const ROLES: { code: string; name: I18n; level: number; grants: Permissio
     grants: { property: READ, account: READ, journal: ['create', 'read'], transaction_code: READ, tax: READ, business_date: READ, audit_log: READ, guest: READ, rate_plan: READ, reservation: READ, stay: READ, folio: READ, cashier_shift: ['read', 'approve'], company: READ, group: READ, city_ledger: ['create', 'read'], night_audit: READ },
   },
   { code: 'HR', name: { id: 'HR', en: 'Human Resources' }, level: 10, grants: { property: READ, department: READ, user: CRU, role: READ } },
+];
+
+/** Template checklist housekeeping umum (sama dengan data awal migrasi housekeeping) */
+export const HK_CHECKLIST: I18n[] = [
+  { id: 'Ganti sprei dan sarung bantal', en: 'Change bed linen and pillowcases' },
+  { id: 'Bersihkan kamar mandi dan toilet', en: 'Clean bathroom and toilet' },
+  { id: 'Ganti handuk', en: 'Replace towels' },
+  { id: 'Isi ulang amenities', en: 'Restock amenities' },
+  { id: 'Vakum / pel lantai', en: 'Vacuum / mop floor' },
+  { id: 'Buang sampah', en: 'Empty bins' },
+  { id: 'Cek minibar', en: 'Check minibar' },
+  { id: 'Cek lampu, AC dan TV', en: 'Check lights, AC and TV' },
 ];

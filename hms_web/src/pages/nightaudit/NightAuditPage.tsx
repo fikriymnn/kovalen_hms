@@ -66,6 +66,7 @@ export function NightAuditPage() {
 function checkLink(property: AccessibleProperty, check: NightAuditCheck['code'], item: NightAuditCheck['items'][number]) {
   const code = property.code;
   if (check === 'OPEN_SHIFTS') return { to: '/h/$code/cashier', params: { code } } as const;
+  if (check === 'HK_DISCREPANCIES') return { to: '/h/$code/housekeeping/discrepancies', params: { code } } as const;
   if (item.folioId) return { to: '/h/$code/folios/$folioId', params: { code, folioId: item.folioId } } as const;
   if (item.reservationId && (check === 'DUE_OUTS' || check === 'ZERO_RATE')) return { to: '/h/$code/reservations/$id/rooms/$lineId', params: { code, id: item.reservationId, lineId: item.id } } as const;
   if (item.reservationId) return { to: '/h/$code/reservations/$id', params: { code, id: item.reservationId } } as const;

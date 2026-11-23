@@ -122,6 +122,14 @@ export const SETTINGS = {
     schema: z.boolean(),
     default: true,
   }),
+  requireInspection: def({
+    key: 'housekeeping.requireInspection',
+    group: 'housekeeping',
+    label: { id: 'Check-in hanya ke kamar yang sudah diinspeksi', en: 'Check in only to inspected rooms' },
+    description: { id: 'Aktif: kamar VC belum boleh dijual sampai supervisor menginspeksi (INS)', en: 'On: VC rooms cannot be sold until a supervisor inspects them (INS)' },
+    schema: z.boolean(),
+    default: false,
+  }),
   roundingUnit: def({
     key: 'finance.roundingUnit',
     group: 'finance',

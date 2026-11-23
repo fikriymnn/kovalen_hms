@@ -21,7 +21,7 @@ describe.skipIf(!databaseUrl)('grup (integrasi)', () => {
   const blocks = (rooms: number, rate: string | null = '400000') => [ARR, '2026-12-06'].map((date) => ({ roomTypeId: h.ids.std, date, rooms, rate }));
   const stdAvailability = async () => {
     const a = (await owner().get(`/api/v1/availability?from=${ARR}&to=${DEP}`)).body;
-    return a.roomTypes.find((t: { code: string }) => t.code === 'STD').nights as { date: string; booked: number; held: number; available: number }[];
+    return a.roomTypes.find((t: { code: string }) => t.code === 'STD').nights as { date: string; booked: number; held: number; ooo: number; available: number }[];
   };
 
   beforeAll(async () => {
@@ -58,8 +58,8 @@ describe.skipIf(!databaseUrl)('grup (integrasi)', () => {
 
   it('block menahan inventori umum sampai cut-off', async () => {
     expect(await stdAvailability()).toEqual([
-      { date: ARR, booked: 0, held: 3, available: 1 },
-      { date: '2026-12-06', booked: 0, held: 3, available: 1 },
+      { date: ARR, booked: 0, held: 3, ooo: 0, available: 1 },
+      { date: '2026-12-06', booked: 0, held: 3, ooo: 0, available: 1 },
     ]);
     const line = { roomTypeId: h.ids.std, ratePlanId: h.ids.ratePlan, arrivalDate: ARR, departureDate: DEP };
     const two = await owner().post('/api/v1/reservations', { guest: { fullName: 'Tamu Umum' }, rooms: [line, line] });
@@ -97,8 +97,8 @@ describe.skipIf(!databaseUrl)('grup (integrasi)', () => {
     expect(g).toMatchObject({ pickedUpRoomNights: 5, reservations: { TENTATIVE: 3 } });
     s.version = g.version;
     expect(await stdAvailability()).toEqual([
-      { date: ARR, booked: 4, held: 0, available: 0 },
-      { date: '2026-12-06', booked: 3, held: 1, available: 0 },
+      { date: ARR, booked: 4, held: 0, ooo: 0, available: 0 },
+      { date: '2026-12-06', booked: 3, held: 1, ooo: 0, available: 0 },
     ]);
     expect((await owner().get(`/api/v1/reservations?groupId=${s.groupId}`)).body.total).toBe(3);
 
@@ -175,8 +175,8 @@ describe.skipIf(!databaseUrl)('grup (integrasi)', () => {
     const rsv = await prisma.reservation.findMany({ where: { id: { in: s.reservationIds! } } });
     expect(rsv.every((r) => r.status === 'CANCELLED' && r.cancelPenalty?.toString() === '0')).toBe(true);
     expect(await stdAvailability()).toEqual([
-      { date: ARR, booked: 1, held: 0, available: 3 },
-      { date: '2026-12-06', booked: 1, held: 0, available: 3 },
+      { date: ARR, booked: 1, held: 0, ooo: 0, available: 3 },
+      { date: '2026-12-06', booked: 1, held: 0, ooo: 0, available: 3 },
     ]);
     const line = { roomTypeId: h.ids.std, ratePlanId: h.ids.ratePlan, arrivalDate: ARR, departureDate: DEP };
     expect((await owner().post('/api/v1/reservations', { guest: { fullName: 'X' }, groupId: s.groupId, rooms: [line] })).body.error.code).toBe('GROUP_CANCELLED');

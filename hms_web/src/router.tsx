@@ -24,6 +24,11 @@ import { CompaniesPage } from './pages/companies/CompaniesPage';
 import { AgingPage, CityLedgerAccountPage, CityLedgerPage } from './pages/cityledger/CityLedgerPage';
 import { GroupDetailPage, GroupsPage } from './pages/groups/GroupsPage';
 import { NightAuditPage } from './pages/nightaudit/NightAuditPage';
+import { AssignmentsPage } from './pages/housekeeping/AssignmentsPage';
+import { BlocksPage } from './pages/housekeeping/BlocksPage';
+import { BoardPage } from './pages/housekeeping/BoardPage';
+import { DiscrepanciesPage } from './pages/housekeeping/DiscrepanciesPage';
+import { HkSettingsPage } from './pages/housekeeping/HkSettingsPage';
 import { NightAuditReportPage } from './pages/nightaudit/NightAuditReportPage';
 
 function Loading() {
@@ -102,6 +107,11 @@ const companiesRoute = createRoute({ getParentRoute: () => propertyRoute, path: 
 const cityLedgerRoute = createRoute({ getParentRoute: () => propertyRoute, path: '/city-ledger', component: CityLedgerPage });
 const agingRoute = createRoute({ getParentRoute: () => propertyRoute, path: '/city-ledger/aging', component: AgingPage });
 const cityLedgerAccountRoute = createRoute({ getParentRoute: () => propertyRoute, path: '/city-ledger/$id', component: CityLedgerAccountPage });
+const hkBoardRoute = createRoute({ getParentRoute: () => propertyRoute, path: '/housekeeping', component: BoardPage });
+const hkAssignmentsRoute = createRoute({ getParentRoute: () => propertyRoute, path: '/housekeeping/assignments', component: AssignmentsPage });
+const hkBlocksRoute = createRoute({ getParentRoute: () => propertyRoute, path: '/housekeeping/blocks', component: BlocksPage });
+const hkDiscrepanciesRoute = createRoute({ getParentRoute: () => propertyRoute, path: '/housekeeping/discrepancies', component: DiscrepanciesPage });
+const hkSettingsRoute = createRoute({ getParentRoute: () => propertyRoute, path: '/housekeeping/settings', component: HkSettingsPage });
 const nightAuditRoute = createRoute({ getParentRoute: () => propertyRoute, path: '/night-audit', component: NightAuditPage });
 const nightAuditReportRoute = createRoute({ getParentRoute: () => propertyRoute, path: '/night-audit/$date', component: NightAuditReportPage });
 
@@ -132,6 +142,11 @@ const routeTree = rootRoute.addChildren([
     agingRoute,
     cityLedgerAccountRoute,
     nightAuditRoute,
+    hkBoardRoute,
+    hkAssignmentsRoute,
+    hkBlocksRoute,
+    hkDiscrepanciesRoute,
+    hkSettingsRoute,
     nightAuditReportRoute,
   ]),
 ]);

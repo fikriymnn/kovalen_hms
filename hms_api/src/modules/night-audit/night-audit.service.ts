@@ -25,6 +25,8 @@ import { SETTINGS } from '../../core/settings/catalog.js';
 import { getSetting } from '../../core/settings/settings.service.js';
 import { addDays, fromDbDate, toDbDate } from '../../core/time/date.js';
 import { StayService } from '../front-desk/stays.js';
+import { rollHousekeeping } from '../housekeeping/housekeeping.service.js';
+import { setHkSource } from '../housekeeping/room-state.js';
 import { noShowPenalty, TaxCalculator } from '../reservations/pricing.js';
 import { OPEN_STATUSES } from '../reservations/reservations.schema.js';
 import { ReservationService } from '../reservations/reservations.service.js';
@@ -142,6 +144,9 @@ export class NightAuditService {
       push('HIGH_BALANCE', 'WARN', high.map((f) => ({ id: f.id, label: `${f.number} · ${f.name} · ${fmt(f.balance)}`, reservationId: f.reservation_id, folioId: f.id })));
     }
 
+    const discrepancies = await this.db.hkDiscrepancy.findMany({ where: { propertyId, status: 'OPEN' }, include: { room: { select: { number: true } } }, orderBy: { createdAt: 'asc' } });
+    push('HK_DISCREPANCIES', 'WARN', discrepancies.map((x) => ({ id: x.id, label: `${x.room.number} · ${x.kind}${x.note ? ` · ${x.note}` : ''}`, reservationId: null, folioId: null })));
+
     const inHouse = await this.db.reservationRoom.count({ where: { propertyId, status: 'CHECKED_IN' } });
     const [pending] = await this.db.$queryRaw<{ n: number }[]>`
       SELECT count(*)::int AS n
@@ -205,7 +210,8 @@ export class NightAuditService {
         await save(this.db, steps);
       }
       await this.db.$transaction(async (tx) => {
-        await advanceBusinessDate(tx, propertyId, current);
+        const next = await advanceBusinessDate(tx, propertyId, current);
+        const hk = await rollHousekeeping(tx, propertyId, next, actor.userId);
         await tx.nightAudit.update({ where: { id: audit.id }, data: { status: 'COMPLETED', completedAt: new Date(), steps: json(steps) } });
         await recordAudit(tx, {
           category: 'SYSTEM',
@@ -215,7 +221,7 @@ export class NightAuditService {
           deviceId: actor.deviceId,
           entity: 'night_audit',
           entityId: audit.id,
-          after: json({ businessDate: current, next: addDays(current, 1), ...summary(steps) }),
+          after: json({ businessDate: current, next, ...summary(steps), roomBlocks: hk }),
           ...(actor.ip ? { ip: actor.ip } : {}),
         });
       });
@@ -343,11 +349,14 @@ export class NightAuditService {
   private async occupiedToDirty(actor: ActorInfo) {
     const { propertyId } = actor.property;
     const lines = await this.db.reservationRoom.findMany({ where: { propertyId, status: 'CHECKED_IN', roomId: { not: null } }, select: { roomId: true } });
-    const r = await this.db.room.updateMany({
-      where: { propertyId, id: { in: lines.map((l) => l.roomId!) }, hkStatus: 'OCCUPIED_CLEAN' },
-      data: { hkStatus: 'OCCUPIED_DIRTY', version: { increment: 1 }, updatedBy: actor.userId },
+    return this.db.$transaction(async (tx) => {
+      await setHkSource(tx, 'NIGHT_AUDIT', 'Night audit');
+      const r = await tx.room.updateMany({
+        where: { propertyId, id: { in: lines.map((l) => l.roomId!) }, hkStatus: 'OCCUPIED_CLEAN' },
+        data: { hkStatus: 'OCCUPIED_DIRTY', version: { increment: 1 }, updatedBy: actor.userId },
+      });
+      return r.count;
     });
-    return r.count;
   }
 
   // ---------- Langkah 5: laporan ----------

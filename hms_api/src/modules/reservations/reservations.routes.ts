@@ -15,6 +15,7 @@ import { jsonContent } from '../../core/openapi/schemas.js';
 import { SETTINGS } from '../../core/settings/catalog.js';
 import { getSetting } from '../../core/settings/settings.service.js';
 import { bookedByNight, groupHolds, heldByNight, roomCapacity, stayNights } from './pricing.js';
+import { oooByNight } from '../housekeeping/room-state.js';
 import { getBusinessDate } from '../../core/business-date/business-date.service.js';
 import {
   assignRoomSchema,
@@ -59,6 +60,7 @@ export async function availability(db: Db, propertyId: string, from: string, to:
   });
   const capacity = await roomCapacity(db, propertyId);
   const booked = await bookedByNight(db, propertyId, from, to);
+  const ooo = await oooByNight(db, propertyId, from, to);
   const bd = (await getBusinessDate(db, propertyId)).businessDate;
   const held = heldByNight(await groupHolds(db, propertyId, from, to, bd));
   const overbookingLimit = await getSetting(db, propertyId, SETTINGS.overbookingLimit);
@@ -76,7 +78,8 @@ export async function availability(db: Db, propertyId: string, from: string, to:
         nights: nights.map((date) => {
           const b = booked.get(`${t.id}|${date}`) ?? 0;
           const h = held.get(`${t.id}|${date}`) ?? 0;
-          return { date, booked: b, held: h, available: cap - b - h };
+          const o = ooo.get(`${t.id}|${date}`) ?? 0;
+          return { date, booked: b, held: h, ooo: o, available: cap - o - b - h };
         }),
       };
     }),

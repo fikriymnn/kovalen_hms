@@ -21,6 +21,7 @@ import { postFolioLine, shiftFor } from '../front-desk/ledger.js';
 import { SETTINGS } from '../../core/settings/catalog.js';
 import { getSetting } from '../../core/settings/settings.service.js';
 import { fromDbDate, toDbDate } from '../../core/time/date.js';
+import { assertRoomNotBlocked } from '../housekeeping/room-state.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import {
   assertAvailability,
@@ -142,6 +143,7 @@ export class ReservationService {
         throw new AppError(400, 'ROOM_TYPE_MISMATCH', undefined, { line: p.lineNo }, { room: room.number, roomType: p.roomType.code });
       }
       if (room.hkStatus === 'OUT_OF_ORDER') throw new AppError(409, 'ROOM_OUT_OF_ORDER', undefined, { line: p.lineNo }, { room: room.number });
+      await assertRoomNotBlocked(tx, { id: roomId, number: room.number }, p.input.arrivalDate, p.input.departureDate, { line: p.lineNo });
     }
   }
 
@@ -438,6 +440,7 @@ export class ReservationService {
       if (!room) throw new AppError(400, 'INVALID_REFERENCE', undefined, { field: 'roomId' });
       if (room.roomTypeId !== line.roomTypeId) throw new AppError(400, 'ROOM_TYPE_MISMATCH', undefined, undefined, { room: room.number, roomType: line.roomType.code });
       if (room.hkStatus === 'OUT_OF_ORDER') throw new AppError(409, 'ROOM_OUT_OF_ORDER', undefined, undefined, { room: room.number });
+      await assertRoomNotBlocked(this.db, { id: body.roomId, number: room.number }, fromDbDate(line.arrivalDate), fromDbDate(line.departureDate));
       roomNumber = room.number;
     }
 

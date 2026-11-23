@@ -21,6 +21,7 @@ import {
   APPROVAL_LIMITS,
   DEPARTMENTS,
   HEADER_ACCOUNTS,
+  HK_CHECKLIST,
   parentCodeOf,
   BASE_PRICES,
   COMPANIES,
@@ -141,6 +142,11 @@ async function seedProperty(
     }
   }
   await tx.room.createMany({ data: rooms });
+
+  // Template checklist housekeeping umum
+  await tx.hkChecklistItem.createMany({
+    data: HK_CHECKLIST.map((label, i) => ({ id: newId(), propertyId, roomTypeId: null, label, sortOrder: i + 1 })),
+  });
 
   // Departemen USALI
   const departmentIds = new Map<string, string>();

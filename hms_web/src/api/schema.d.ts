@@ -12479,6 +12479,1477 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/housekeeping/board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Papan kamar housekeeping
+         * @description Semua kamar: status HK, status FO (in-house / kedatangan / due-out), flag DND/MUR/turndown, blok OOO/OOS aktif, petugas hari ini. Butuh izin `housekeeping:read`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Papan */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HousekeepingBoard"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/housekeeping/rooms/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ubah status kamar
+         * @description Kamar in-house hanya OC/OD; kamar kosong hanya VC/VD/INS. INS butuh `housekeeping:approve`. OOO/OOS lewat /room-blocks. Tercatat di riwayat. Butuh izin `housekeeping:update`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["RoomStatusChangeRequest"];
+                };
+            };
+            responses: {
+                /** @description Kamar */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoomState"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description HK_STATUS_INVALID, ROOM_BLOCKED_STATUS, VERSION_CONFLICT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/housekeeping/rooms/{id}/flags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Flag DND / make-up room / turndown
+         * @description DND dan make-up room saling meniadakan. Flag direset night audit dan saat kamar dikosongkan. Tidak menaikkan `version` kamar.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["RoomFlagsRequest"];
+                };
+            };
+            responses: {
+                /** @description Kamar */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoomState"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/housekeeping/rooms/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Riwayat status kamar */
+        get: {
+            parameters: {
+                query?: {
+                    limit?: number;
+                };
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Riwayat (terbaru dulu) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoomStatusLog"][];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/housekeeping/attendants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Petugas yang bisa diberi tugas
+         * @description User aktif yang role-nya di hotel ini punya `housekeeping:update`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Petugas */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HkAttendant"][];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/housekeeping/assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Penugasan per business date */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Default: business date */
+                    date?: string;
+                    attendantId?: string;
+                };
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Penugasan */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HkAssignmentList"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/housekeeping/assignments/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Buat penugasan otomatis
+         * @description Kamar kotor (VD/OD) yang belum punya tugas hari ini dibagi ke petugas terpilih: urut lantai lalu nomor, kredit kira-kira sama. Kredit = kredit tipe kamar, ×1,5 untuk departure. Prioritas: arrival → departure → stayover → kosong; VIP didahulukan. Butuh izin `housekeeping:create`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["GenerateHkAssignmentsRequest"];
+                };
+            };
+            responses: {
+                /** @description Penugasan hari ini */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HkAssignmentList"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description HK_NOTHING_TO_ASSIGN */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/housekeeping/assignments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Pindah petugas / ubah prioritas
+         * @description Pindah petugas hanya untuk tugas PENDING/REJECTED. Butuh izin `housekeeping:create`.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateHkAssignmentRequest"];
+                };
+            };
+            responses: {
+                /** @description Tugas */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HkAssignment"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description HK_ASSIGNMENT_STATUS, VERSION_CONFLICT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/housekeeping/assignments/{id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mulai membersihkan
+         * @description Petugas sendiri atau supervisor.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["StartHkAssignmentRequest"];
+                };
+            };
+            responses: {
+                /** @description Tugas */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HkAssignment"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/housekeeping/assignments/{id}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Selesai membersihkan
+         * @description Checklist disimpan; kamar kosong → VC, kamar in-house → OC.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["FinishHkAssignmentRequest"];
+                };
+            };
+            responses: {
+                /** @description Tugas */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HkAssignment"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description HK_ASSIGNMENT_STATUS, ROOM_BLOCKED_STATUS, VERSION_CONFLICT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/housekeeping/assignments/{id}/inspect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Inspeksi supervisor
+         * @description Lulus: kamar kosong → INS. Tolak (catatan wajib): kamar kembali kotor dan tugas bisa dikerjakan ulang. Butuh izin `housekeeping:approve`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["InspectHkAssignmentRequest"];
+                };
+            };
+            responses: {
+                /** @description Tugas */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HkAssignment"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description HK_ASSIGNMENT_STATUS, VERSION_CONFLICT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/housekeeping/checklists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Checklist umum, per tipe kamar, dan kredit bersih */
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Checklist */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HkChecklists"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        /**
+         * Ganti checklist (umum atau satu tipe kamar)
+         * @description Item lama dinonaktifkan; tugas yang sudah selesai menyimpan salinannya sendiri. Butuh izin `housekeeping:create`.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["PutHkChecklistRequest"];
+                };
+            };
+            responses: {
+                /** @description Checklist */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HkChecklists"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/housekeeping/credits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Kredit bersih per tipe kamar */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["PutHkCreditsRequest"];
+                };
+            };
+            responses: {
+                /** @description Checklist + kredit */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HkChecklists"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/housekeeping/discrepancies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Discrepancy FO vs HK */
+        get: {
+            parameters: {
+                query?: {
+                    status?: "OPEN" | "RESOLVED";
+                    limit?: number;
+                };
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Daftar */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HkDiscrepancy"][];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Laporkan discrepancy
+         * @description Jenis dihitung dari status FO: in-house + kosong = SKIP, in-house + kasur tak dipakai = SLEEP_OUT, kosong + terisi = OCCUPIED_NO_STAY. Muncul di checklist night audit.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CreateHkDiscrepancyRequest"];
+                };
+            };
+            responses: {
+                /** @description Discrepancy */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HkDiscrepancy"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description HK_NO_DISCREPANCY */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/housekeeping/discrepancies/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Selesaikan discrepancy */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ResolveHkDiscrepancyRequest"];
+                };
+            };
+            responses: {
+                /** @description Discrepancy */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HkDiscrepancy"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description HK_DISCREPANCY_RESOLVED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/room-blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Blok kamar OOO / OOS */
+        get: {
+            parameters: {
+                query?: {
+                    status?: "ACTIVE" | "RELEASED";
+                    roomId?: string;
+                    limit?: number;
+                };
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Blok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoomBlock"][];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Buat blok OOO / OOS bertanggal
+         * @description OOO keluar dari inventori jual per malam; OOS tetap dijual tetapi kamar tidak bisa di-assign / check-in. Ditolak bila kamar in-house, sudah di-assign ke reservasi, atau (OOO) membuat tipe kamar overbooked kecuali punya `housekeeping:approve`. Blok mulai hari ini langsung mengubah status kamar. Butuh izin `housekeeping:create`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CreateRoomBlockRequest"];
+                };
+            };
+            responses: {
+                /** @description Blok */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoomBlock"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description ROOM_BLOCK_OVERLAP, ROOM_BLOCK_IN_HOUSE, ROOM_BLOCK_ASSIGNED (details.reservations), NO_AVAILABILITY */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/room-blocks/{id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lepas blok lebih awal
+         * @description Kamar yang sedang OOO/OOS menjadi kosong kotor (VD). Butuh izin `housekeeping:create`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description ID hotel aktif (dari `user.properties[].id` di respons login) */
+                    "X-Property-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Blok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoomBlock"];
+                    };
+                };
+                /** @description PROPERTY_REQUIRED atau VALIDATION_FAILED */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description UNAUTHENTICATED atau TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description PROPERTY_ACCESS_DENIED, FORBIDDEN atau PASSWORD_CHANGE_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description ROOM_BLOCK_RELEASED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/license/status": {
         parameters: {
             query?: never;
@@ -12777,7 +14248,7 @@ export interface components {
          */
         Permission: {
             /** @enum {string} */
-            feature: "organization" | "property" | "building" | "floor" | "room_type" | "room" | "department" | "cost_center" | "user" | "role" | "device" | "setting" | "audit_log" | "business_date" | "license" | "fiscal_period" | "account" | "journal" | "transaction_code" | "posting_rule" | "tax" | "guest" | "rate_plan" | "reservation" | "stay" | "folio" | "cashier_shift" | "company" | "group" | "city_ledger" | "night_audit";
+            feature: "organization" | "property" | "building" | "floor" | "room_type" | "room" | "department" | "cost_center" | "user" | "role" | "device" | "setting" | "audit_log" | "business_date" | "license" | "fiscal_period" | "account" | "journal" | "transaction_code" | "posting_rule" | "tax" | "guest" | "rate_plan" | "reservation" | "stay" | "folio" | "cashier_shift" | "company" | "group" | "city_ledger" | "night_audit" | "housekeeping";
             /** @enum {string} */
             action: "create" | "read" | "update" | "delete" | "approve";
         };
@@ -12941,6 +14412,11 @@ export interface components {
             baseOccupancy: number;
             /** @default 0 */
             sortOrder: number;
+            /**
+             * @description Kredit bersih housekeeping (departure ×1,5)
+             * @default 1
+             */
+            cleaningCredits: number;
         };
         UpdateRoomTypeRequest: {
             /** @description Nilai `version` terakhir yang Anda baca */
@@ -12967,6 +14443,7 @@ export interface components {
             maxChildren?: number;
             baseOccupancy?: number;
             sortOrder?: number;
+            cleaningCredits?: number;
         };
         CreateRoomRequest: {
             /** Format: uuid */
@@ -14065,6 +15542,105 @@ export interface components {
              */
             businessDate: string;
         };
+        RoomStatusChangeRequest: {
+            /** @description Nilai `version` terakhir yang Anda baca */
+            version: number;
+            /** @enum {string} */
+            status: "VACANT_CLEAN" | "VACANT_DIRTY" | "OCCUPIED_CLEAN" | "OCCUPIED_DIRTY" | "INSPECTED";
+            note?: string | null;
+        };
+        RoomFlagsRequest: {
+            dnd?: boolean;
+            makeUpRoom?: boolean;
+            turndown?: boolean;
+        };
+        GenerateHkAssignmentsRequest: {
+            attendantIds: string[];
+            /** @description Kosong = semua kamar kotor yang belum punya tugas hari ini */
+            roomIds?: string[];
+        };
+        UpdateHkAssignmentRequest: {
+            /** @description Nilai `version` terakhir yang Anda baca */
+            version: number;
+            /** Format: uuid */
+            attendantId?: string;
+            priority?: number;
+            note?: string | null;
+        };
+        StartHkAssignmentRequest: {
+            /** @description Nilai `version` terakhir yang Anda baca */
+            version: number;
+        };
+        FinishHkAssignmentRequest: {
+            /** @description Nilai `version` terakhir yang Anda baca */
+            version: number;
+            /**
+             * @description Id item checklist yang dikerjakan
+             * @default []
+             */
+            done: string[];
+            note?: string | null;
+        };
+        InspectHkAssignmentRequest: {
+            /** @description Nilai `version` terakhir yang Anda baca */
+            version: number;
+            pass: boolean;
+            note?: string | null;
+        };
+        PutHkChecklistRequest: {
+            /** @description null = checklist umum */
+            roomTypeId: string | null;
+            items: {
+                /**
+                 * @example {
+                 *       "id": "Kamar Deluxe",
+                 *       "en": "Deluxe Room"
+                 *     }
+                 */
+                label: {
+                    id: string;
+                    en?: string;
+                };
+            }[];
+        };
+        PutHkCreditsRequest: {
+            items: {
+                /** Format: uuid */
+                roomTypeId: string;
+                cleaningCredits: number;
+            }[];
+        };
+        CreateHkDiscrepancyRequest: {
+            /** Format: uuid */
+            roomId: string;
+            /**
+             * @description SLEEP_OUT = kamar in-house tetapi kasur tidak dipakai
+             * @enum {string}
+             */
+            observed: "VACANT" | "OCCUPIED" | "SLEEP_OUT";
+            note?: string | null;
+        };
+        ResolveHkDiscrepancyRequest: {
+            resolution: string;
+        };
+        CreateRoomBlockRequest: {
+            /** Format: uuid */
+            roomId: string;
+            /** @enum {string} */
+            kind: "OOO" | "OOS";
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            fromDate: string;
+            /**
+             * Format: date
+             * @description Eksklusif
+             * @example 2026-12-24
+             */
+            toDate: string;
+            reason: string;
+        };
         InstallLicenseRequest: {
             /** @description Isi file lisensi (KHMS1....) */
             license: string;
@@ -14368,6 +15944,9 @@ export interface components {
              * @enum {string}
              */
             hkStatus: "VACANT_CLEAN" | "VACANT_DIRTY" | "OCCUPIED_CLEAN" | "OCCUPIED_DIRTY" | "INSPECTED" | "OUT_OF_ORDER" | "OUT_OF_SERVICE";
+            dnd: boolean;
+            makeUpRoom: boolean;
+            turndown: boolean;
             roomType: components["schemas"]["RoomTypeRef"];
             floor: components["schemas"]["FloorRef"] | null;
         };
@@ -14455,6 +16034,11 @@ export interface components {
             baseOccupancy: number;
             /** @default 0 */
             sortOrder: number;
+            /**
+             * @description Kredit bersih housekeeping (departure ×1,5)
+             * @default 1
+             */
+            cleaningCredits: number;
         };
         Department: {
             /** Format: uuid */
@@ -15043,6 +16627,8 @@ export interface components {
                     booked: number;
                     /** @description Sisa block grup yang belum di-pick-up */
                     held: number;
+                    /** @description Kamar out of order (keluar dari inventori) */
+                    ooo: number;
                     available: number;
                 }[];
             }[];
@@ -16141,7 +17727,7 @@ export interface components {
         };
         NightAuditCheck: {
             /** @enum {string} */
-            code: "AUDIT_RUNNING" | "OPEN_SHIFTS" | "DUE_OUTS" | "PERIOD_NOT_OPEN" | "PENDING_ARRIVALS" | "NO_SHOWS" | "ZERO_RATE" | "HIGH_BALANCE" | "NEXT_PERIOD_NOT_OPEN";
+            code: "AUDIT_RUNNING" | "OPEN_SHIFTS" | "DUE_OUTS" | "PERIOD_NOT_OPEN" | "PENDING_ARRIVALS" | "NO_SHOWS" | "ZERO_RATE" | "HIGH_BALANCE" | "NEXT_PERIOD_NOT_OPEN" | "HK_DISCREPANCIES";
             /** @enum {string} */
             severity: "BLOCK" | "WARN";
             count: number;
@@ -16383,6 +17969,321 @@ export interface components {
                 reason: string | null;
             }[];
         };
+        HousekeepingBoard: {
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            businessDate: string;
+            requireInspection: boolean;
+            rooms: {
+                /** Format: uuid */
+                id: string;
+                number: string;
+                version: number;
+                floor: {
+                    /** Format: uuid */
+                    id: string;
+                    code: string;
+                    name: string;
+                } | null;
+                roomType: {
+                    /** Format: uuid */
+                    id: string;
+                    code: string;
+                };
+                /** @enum {string} */
+                hkStatus: "VACANT_CLEAN" | "VACANT_DIRTY" | "OCCUPIED_CLEAN" | "OCCUPIED_DIRTY" | "INSPECTED" | "OUT_OF_ORDER" | "OUT_OF_SERVICE";
+                dnd: boolean;
+                makeUpRoom: boolean;
+                turndown: boolean;
+                /**
+                 * @description Status front office: ada tamu in-house atau tidak
+                 * @enum {string}
+                 */
+                fo: "VACANT" | "OCCUPIED";
+                /** @description Tamu in-house */
+                stay: {
+                    /** Format: uuid */
+                    lineId: string;
+                    /** Format: uuid */
+                    reservationId: string;
+                    guestName: string;
+                    isVip: boolean;
+                    /**
+                     * Format: date
+                     * @example 2026-12-24
+                     */
+                    arrivalDate: string;
+                    /**
+                     * Format: date
+                     * @example 2026-12-24
+                     */
+                    departureDate: string;
+                } | null;
+                /** @description Tamu in-house seharusnya check-out hari ini */
+                dueOut: boolean;
+                /** @description Kedatangan hari ini yang sudah di-assign ke kamar ini */
+                arrival: {
+                    /** Format: uuid */
+                    lineId: string;
+                    /** Format: uuid */
+                    reservationId: string;
+                    guestName: string;
+                    isVip: boolean;
+                    /**
+                     * Format: date
+                     * @example 2026-12-24
+                     */
+                    arrivalDate: string;
+                    /**
+                     * Format: date
+                     * @example 2026-12-24
+                     */
+                    departureDate: string;
+                } | null;
+                /** @description Blok OOO/OOS aktif yang mencakup business date */
+                block: {
+                    /** Format: uuid */
+                    id: string;
+                    /** @enum {string} */
+                    kind: "OOO" | "OOS";
+                    /**
+                     * Format: date
+                     * @example 2026-12-24
+                     */
+                    fromDate: string;
+                    /**
+                     * Format: date
+                     * @description Eksklusif: kamar kembali dijual mulai tanggal ini
+                     * @example 2026-12-24
+                     */
+                    toDate: string;
+                    reason: string;
+                    /** @enum {string} */
+                    status: "ACTIVE" | "RELEASED";
+                    /** Format: date-time */
+                    createdAt: string;
+                    createdBy: {
+                        /** Format: uuid */
+                        id: string;
+                        fullName: string;
+                    } | null;
+                    releasedAt: string | null;
+                } | null;
+                assignment: {
+                    /** Format: uuid */
+                    id: string;
+                    /** @enum {string} */
+                    status: "PENDING" | "IN_PROGRESS" | "DONE" | "INSPECTED" | "REJECTED";
+                    /** @enum {string} */
+                    task: "DEPARTURE" | "STAYOVER" | "ARRIVAL" | "VACANT";
+                    attendant: {
+                        /** Format: uuid */
+                        id: string;
+                        fullName: string;
+                    };
+                } | null;
+                openDiscrepancy: boolean;
+            }[];
+        };
+        RoomState: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            /** @enum {string} */
+            hkStatus: "VACANT_CLEAN" | "VACANT_DIRTY" | "OCCUPIED_CLEAN" | "OCCUPIED_DIRTY" | "INSPECTED" | "OUT_OF_ORDER" | "OUT_OF_SERVICE";
+            version: number;
+            dnd: boolean;
+            makeUpRoom: boolean;
+            turndown: boolean;
+        };
+        RoomStatusLog: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            fromStatus: "VACANT_CLEAN" | "VACANT_DIRTY" | "OCCUPIED_CLEAN" | "OCCUPIED_DIRTY" | "INSPECTED" | "OUT_OF_ORDER" | "OUT_OF_SERVICE";
+            /** @enum {string} */
+            toStatus: "VACANT_CLEAN" | "VACANT_DIRTY" | "OCCUPIED_CLEAN" | "OCCUPIED_DIRTY" | "INSPECTED" | "OUT_OF_ORDER" | "OUT_OF_SERVICE";
+            /** @enum {string} */
+            source: "HK" | "FO" | "NIGHT_AUDIT" | "SYSTEM";
+            note: string | null;
+            user: {
+                /** Format: uuid */
+                id: string;
+                fullName: string;
+            } | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        HkAttendant: {
+            /** Format: uuid */
+            id: string;
+            fullName: string;
+        };
+        HkAssignmentList: {
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            businessDate: string;
+            attendants: {
+                /** Format: uuid */
+                id: string;
+                fullName: string;
+                rooms: number;
+                credits: string;
+                done: number;
+            }[];
+            items: components["schemas"]["HkAssignment"][];
+        };
+        HkAssignment: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            businessDate: string;
+            room: {
+                /** Format: uuid */
+                id: string;
+                number: string;
+                floorCode: string | null;
+                roomTypeCode: string;
+                /** @enum {string} */
+                hkStatus: "VACANT_CLEAN" | "VACANT_DIRTY" | "OCCUPIED_CLEAN" | "OCCUPIED_DIRTY" | "INSPECTED" | "OUT_OF_ORDER" | "OUT_OF_SERVICE";
+                dnd: boolean;
+            };
+            attendant: {
+                /** Format: uuid */
+                id: string;
+                fullName: string;
+            };
+            /** @enum {string} */
+            task: "DEPARTURE" | "STAYOVER" | "ARRIVAL" | "VACANT";
+            credits: string;
+            /** @description 0 = paling dulu */
+            priority: number;
+            /** @enum {string} */
+            status: "PENDING" | "IN_PROGRESS" | "DONE" | "INSPECTED" | "REJECTED";
+            guestName: string | null;
+            isVip: boolean;
+            checklist: {
+                id: string;
+                label: {
+                    id: string;
+                    en?: string;
+                };
+                done: boolean;
+            }[] | null;
+            note: string | null;
+            rejectNote: string | null;
+            startedAt: string | null;
+            finishedAt: string | null;
+            inspectedAt: string | null;
+            version: number;
+        };
+        HkChecklists: {
+            general: {
+                /** Format: uuid */
+                id: string;
+                label: {
+                    id: string;
+                    en?: string;
+                };
+                sortOrder: number;
+            }[];
+            roomTypes: {
+                roomType: {
+                    /** Format: uuid */
+                    id: string;
+                    code: string;
+                    name: {
+                        id: string;
+                        en?: string;
+                    };
+                    cleaningCredits: number;
+                };
+                /** @description Kosong = memakai checklist umum */
+                items: {
+                    /** Format: uuid */
+                    id: string;
+                    label: {
+                        id: string;
+                        en?: string;
+                    };
+                    sortOrder: number;
+                }[];
+            }[];
+        };
+        HkDiscrepancy: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            businessDate: string;
+            room: {
+                /** Format: uuid */
+                id: string;
+                number: string;
+            };
+            /** @enum {string} */
+            observed: "VACANT" | "OCCUPIED" | "SLEEP_OUT";
+            foOccupied: boolean;
+            /** @enum {string} */
+            kind: "SKIP" | "SLEEP_OUT" | "OCCUPIED_NO_STAY";
+            note: string | null;
+            /** @enum {string} */
+            status: "OPEN" | "RESOLVED";
+            resolution: string | null;
+            /** @description Reservasi in-house kamar itu saat dilaporkan */
+            reservationId: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: {
+                /** Format: uuid */
+                id: string;
+                fullName: string;
+            } | null;
+            resolvedAt: string | null;
+        };
+        RoomBlock: {
+            /** Format: uuid */
+            id: string;
+            room: {
+                /** Format: uuid */
+                id: string;
+                number: string;
+                roomTypeCode: string;
+            };
+            /** @enum {string} */
+            kind: "OOO" | "OOS";
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            fromDate: string;
+            /**
+             * Format: date
+             * @description Eksklusif: kamar kembali dijual mulai tanggal ini
+             * @example 2026-12-24
+             */
+            toDate: string;
+            reason: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "RELEASED";
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: {
+                /** Format: uuid */
+                id: string;
+                fullName: string;
+            } | null;
+            releasedAt: string | null;
+        };
         LicenseStatus: {
             /** @enum {string} */
             status: "VALID" | "EXPIRING" | "GRACE" | "EXPIRED" | "MAINTENANCE_EXPIRED" | "NOT_YET_VALID" | "NONE" | "INVALID" | "CLOCK_TAMPERED";
@@ -16445,7 +18346,7 @@ export interface components {
          */
         PermissionOutput: {
             /** @enum {string} */
-            feature: "organization" | "property" | "building" | "floor" | "room_type" | "room" | "department" | "cost_center" | "user" | "role" | "device" | "setting" | "audit_log" | "business_date" | "license" | "fiscal_period" | "account" | "journal" | "transaction_code" | "posting_rule" | "tax" | "guest" | "rate_plan" | "reservation" | "stay" | "folio" | "cashier_shift" | "company" | "group" | "city_ledger" | "night_audit";
+            feature: "organization" | "property" | "building" | "floor" | "room_type" | "room" | "department" | "cost_center" | "user" | "role" | "device" | "setting" | "audit_log" | "business_date" | "license" | "fiscal_period" | "account" | "journal" | "transaction_code" | "posting_rule" | "tax" | "guest" | "rate_plan" | "reservation" | "stay" | "folio" | "cashier_shift" | "company" | "group" | "city_ledger" | "night_audit" | "housekeeping";
             /** @enum {string} */
             action: "create" | "read" | "update" | "delete" | "approve";
         };

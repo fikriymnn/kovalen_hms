@@ -6,7 +6,7 @@ export const REPORT_KINDS = ['MANAGER_FLASH', 'OCCUPANCY', 'REVENUE', 'TRIAL_BAL
 export type ReportKind = (typeof REPORT_KINDS)[number];
 
 /** Kode pemeriksaan pra-audit. BLOCK = harus diselesaikan dulu; WARN = informasi. */
-export const CHECK_CODES = ['AUDIT_RUNNING', 'OPEN_SHIFTS', 'DUE_OUTS', 'PERIOD_NOT_OPEN', 'PENDING_ARRIVALS', 'NO_SHOWS', 'ZERO_RATE', 'HIGH_BALANCE', 'NEXT_PERIOD_NOT_OPEN'] as const;
+export const CHECK_CODES = ['AUDIT_RUNNING', 'OPEN_SHIFTS', 'DUE_OUTS', 'PERIOD_NOT_OPEN', 'PENDING_ARRIVALS', 'NO_SHOWS', 'ZERO_RATE', 'HIGH_BALANCE', 'NEXT_PERIOD_NOT_OPEN', 'HK_DISCREPANCIES'] as const;
 
 const money = z.string().meta({ example: '1250000.00' });
 const pct = z.string().meta({ description: 'Persen, 2 desimal', example: '72.50' });

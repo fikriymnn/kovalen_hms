@@ -22,6 +22,7 @@ import { cityLedgerRoutes } from './modules/city-ledger/city-ledger.routes.js';
 import { groupRoutes } from './modules/groups/groups.js';
 import { stayRoutes } from './modules/front-desk/stays.js';
 import { nightAuditRoutes } from './modules/night-audit/night-audit.routes.js';
+import { housekeepingRoutes, roomBlockRoutes } from './modules/housekeeping/housekeeping.routes.js';
 import { licenseGuard, roomLimitGuard } from './core/license/license.middleware.js';
 import { LicenseService } from './core/license/license.service.js';
 import { licenseRoutes } from './modules/license/license.routes.js';
@@ -107,6 +108,8 @@ export function apiRoutes(deps: Pick<Dependencies, 'probes' | 'prisma'>, tokens:
   router.use('/groups', groupRoutes(deps.prisma, tokens, access));
   router.use('/ar', cityLedgerRoutes(deps.prisma, tokens, access));
   router.use('/night-audit', nightAuditRoutes(deps.prisma, tokens, access));
+  router.use('/housekeeping', housekeepingRoutes(deps.prisma, tokens, access));
+  router.use('/room-blocks', roomBlockRoutes(deps.prisma, tokens, access));
 
   return router;
 }

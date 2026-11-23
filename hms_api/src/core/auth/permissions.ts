@@ -41,8 +41,9 @@ export const FEATURES = [
   'company',
   'group',
   'city_ledger',
-  // night audit
+  // night audit, housekeeping
   'night_audit',
+  'housekeeping',
 ] as const;
 export type Feature = (typeof FEATURES)[number];
 
@@ -94,6 +95,7 @@ export const FEATURE_LABELS: Record<Feature, I18n> = {
   group: { id: 'Grup & Block Kamar', en: 'Groups & Room Blocks' },
   city_ledger: { id: 'City Ledger (Piutang)', en: 'City Ledger (Receivables)' },
   night_audit: { id: 'Night audit', en: 'Night audit' },
+  housekeeping: { id: 'Housekeeping', en: 'Housekeeping' },
 };
 
 export const ACTION_LABELS: Record<Action, I18n> = {

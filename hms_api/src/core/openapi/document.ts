@@ -17,13 +17,14 @@ import { companyPaths } from '../../modules/companies/companies.js';
 import { cityLedgerPaths } from '../../modules/city-ledger/city-ledger.routes.js';
 import { groupPaths } from '../../modules/groups/groups.js';
 import { nightAuditPaths } from '../../modules/night-audit/night-audit.routes.js';
+import { housekeepingPaths } from '../../modules/housekeeping/housekeeping.routes.js';
 import { healthPaths } from '../../modules/health/health.openapi.js';
 import { rolesPaths } from '../../modules/roles/roles.openapi.js';
 import { usersPaths } from '../../modules/users/users.openapi.js';
 import { APP_VERSION } from '../../version.js';
 
 /** Daftar path per modul. Modul baru menambahkan path-nya di sini. */
-const modulePaths: ZodOpenApiPathsObject[] = [healthPaths, authPaths, rolesPaths, usersPaths, masterDataPaths, settingsPaths, accountingPaths, taxTypePaths, transactionCodePaths, guestPaths, ratePlanPaths, reservationPaths, stayPaths, folioPaths, shiftPaths, companyPaths, groupPaths, cityLedgerPaths, nightAuditPaths, licensePaths, syncPaths];
+const modulePaths: ZodOpenApiPathsObject[] = [healthPaths, authPaths, rolesPaths, usersPaths, masterDataPaths, settingsPaths, accountingPaths, taxTypePaths, transactionCodePaths, guestPaths, ratePlanPaths, reservationPaths, stayPaths, folioPaths, shiftPaths, companyPaths, groupPaths, cityLedgerPaths, nightAuditPaths, housekeepingPaths, licensePaths, syncPaths];
 
 export function buildOpenApiDocument() {
   return createDocument({
@@ -52,6 +53,7 @@ export function buildOpenApiDocument() {
       { name: 'Companies', description: 'Profil perusahaan dan travel agent (berlaku untuk organisasi)' },
       { name: 'Groups', description: 'Grup: block kamar, pick-up, rooming list, master folio' },
       { name: 'City Ledger', description: 'Piutang usaha: akun, invoice, pembayaran, credit note, statement, aging' },
+      { name: 'Housekeeping', description: 'Status kamar, OOO/OOS bertanggal, penugasan room attendant, inspeksi, checklist, discrepancy' },
       { name: 'Night Audit', description: 'Tutup hari: no-show, room charge otomatis, ganti business date, laporan harian' },
     ],
     components: {
